@@ -140,7 +140,7 @@ function renderCalendar() {
                 <div class="cal-top"><span class="cal-date">${d}</span><span class="cal-tide">${day ? day.tide : ''}</span></div>
                 ${day ? `<div class="cal-flow" title="물흐름 ${day.flow}%"><span class="cal-flow-bar"><i style="width:${Math.min(100, Math.max(0, day.flow))}%"></i></span><span class="cal-flow-text">${day.flow}%</span></div>` : ''}
                 ${day ? sortedExtremes(day).map(e =>
-                    `<div class="cal-ext ${e.isHigh ? 'high' : 'low'}">${e.isHigh ? '▲' : '▼'}${e.time} <b>${e.level}</b></div>`).join('') : ''}
+                    `<div class="cal-ext ${e.isHigh ? 'high' : 'low'}">${e.isHigh ? '▲' : '▼'}${e.time} <b>${e.level}</b>${formatDiff(e) ? ` <span class="cal-diff">${formatDiff(e)}</span>` : ''}</div>`).join('') : ''}
             </div>`);
     }
     for (let i = (firstWeekday + lastDate) % 7; i > 0 && i < 7; i++) {
@@ -195,9 +195,14 @@ function sortedExtremes(day) {
     ].sort((a, b) => a.time.localeCompare(b.time));
 }
 
+// 직전 만조·간조와의 고저차 (바다타임 값, 예: +373 / -400)
+function formatDiff(e) {
+    return e.diff == null ? '' : `${e.diff > 0 ? '+' : ''}${e.diff}`;
+}
+
 function dayTooltip(day) {
     if (!day) return '데이터 없음';
-    const ext = sortedExtremes(day).map(e => `${e.isHigh ? '만조' : '간조'} ${e.time} ${e.level}cm`).join('\n');
+    const ext = sortedExtremes(day).map(e => `${e.isHigh ? '만조' : '간조'} ${e.time} ${e.level}cm ${formatDiff(e)}`.trim()).join('\n');
     return `${day.tide} (음력 ${day.lunar})\n물흐름 ${day.flowText}\n${ext}`;
 }
 
