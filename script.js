@@ -55,9 +55,10 @@ document.addEventListener('DOMContentLoaded', function() {
         yearSelect.appendChild(option);
     }
 
-    // 관측소 목록 (즐겨찾기 먼저), 보령을 기본 선택으로 설정
+    // 관측소 목록 (즐겨찾기 먼저). 기본 선택은 즐겨찾기 첫 번째, 없으면 목록 맨 위 관측소
     setupStationPicker();
-    selectStation('127');
+    buildStationMenu();
+    selectStation(getFavorites()[0] || document.querySelector('#stationList .station-option').dataset.code);
 
     // 라디오 버튼 이벤트 리스너
     setupRadioListeners();

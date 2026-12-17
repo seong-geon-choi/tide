@@ -306,7 +306,10 @@ input[type="text"]:focus {
 }
 
 .station-group {
+    position: sticky;
+    top: 48px;  /* 검색 칸(.station-filter) 바로 아래에 지역 이름 고정 */
     padding: 8px 12px 4px;
+    background: var(--surface);
     font-size: 11.5px;
     font-weight: 600;
     color: var(--text-3);
