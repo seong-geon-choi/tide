@@ -10,6 +10,21 @@ const stationNames = {
     'DT_0016': '목포'
 };
 
+// 관측소 코드 → 바다타임 지역 코드
+const badatimeCodes = {
+    'DT_0001': 158, // 인천
+    'DT_0004': 149, // 평택
+    'DT_0005': 145, // 대산
+    'DT_0006': 132, // 안흥신진도
+    'DT_0007': 127, // 보령
+    'DT_0008': 120, // 군산외항
+    'DT_0014': 111, // 영광
+    'DT_0016': 105  // 목포
+};
+
+const FIRST_YEAR = 2026;
+const LAST_YEAR = 2035;
+
 // 물때 정보
 const tideNames = {
     1: "한물 (1물)",
@@ -50,11 +65,11 @@ const tideStrength = {
 
 // 페이지 로드 시 초기화
 document.addEventListener('DOMContentLoaded', function() {
-    // 연도 옵션 생성 (현재 기준 이전 3년, 이후 10년)
+    // 연도 옵션 생성 (2026년 ~ 2035년)
     const currentYear = new Date().getFullYear();
     const yearSelect = document.getElementById('year');
-    
-    for (let year = currentYear - 3; year <= currentYear + 10; year++) {
+
+    for (let year = FIRST_YEAR; year <= LAST_YEAR; year++) {
         const option = document.createElement('option');
         option.value = year;
         option.textContent = `${year}년`;
@@ -104,13 +119,8 @@ function updateRadioSelection() {
     });
 
     // 조건부 입력창 표시/숨김
-    if (selectedMethod === 'api') {
-        document.getElementById('api_input').classList.remove('hidden');
-        document.getElementById('manual_input').classList.add('hidden');
-    } else {
-        document.getElementById('api_input').classList.add('hidden');
-        document.getElementById('manual_input').classList.remove('hidden');
-    }
+    document.getElementById('api_input').classList.toggle('hidden', selectedMethod !== 'api');
+    document.getElementById('manual_input').classList.toggle('hidden', selectedMethod !== 'manual');
 }
 
 // 폼 제출 이벤트 처리
@@ -136,7 +146,15 @@ document.getElementById('tideForm').addEventListener('submit', async function(e)
         }
 
         let csvData;
-        if (method === 'api') {
+        if (method === 'badatime') {
+            csvData = await generateTideCalendarFromBadatime(year, stationCode, progressText);
+            if (!csvData) {
+                loadingDiv.style.display = 'none';
+                alert(`${year}년 ${stationNames[stationCode]} 물때 데이터가 바다타임에 아직 준비되지 않았습니다.\n` +
+                      '국립해양조사원 API 키 입력 방식으로 조회해 보세요.');
+                return;
+            }
+        } else if (method === 'api') {
             const apiKey = document.getElementById('apiKey').value.trim();
             if (!apiKey) {
                 throw new Error('API 키를 입력해주세요.');
@@ -164,21 +182,143 @@ document.getElementById('tideForm').addEventListener('submit', async function(e)
     }
 });
 
-// API 방식으로 물때 캘린더 생성
-async function generateTideCalendarWithAPI(year, stationCode, apiKey, progressText) {
-    progressText.textContent = `${stationNames[stationCode]} 관측소 API 데이터 조회 중...`;
-    
-    // 1월 1일 기준 물때 API로 조회
-    const baseDate = new Date(year, 0, 1);
-    let baseTideNumber;
-    
-    try {
-        baseTideNumber = await fetchTideNumberFromAPI(apiKey, stationCode, baseDate);
-    } catch (error) {
-        throw new Error('API 조회 실패: ' + error.message);
+// 바다타임 데이터로 물때 캘린더 생성 (해당 연도 12월 31일 데이터가 없으면 null)
+async function generateTideCalendarFromBadatime(year, stationCode, progressText) {
+    const stationName = stationNames[stationCode];
+    const code = badatimeCodes[stationCode];
+
+    progressText.textContent = `${year}년 12월 31일 데이터 확인 중...`;
+    const december = await fetchBadatimeMonth(code, `${year}-12`);
+    if (!december.some(day => day.date === `${year}-12-31`)) {
+        return null;
     }
-    
-    return generateCalendarFromBase(year, stationCode, baseTideNumber, progressText, true);
+
+    const days = [];
+    for (let month = 1; month <= 11; month++) {
+        progressText.textContent = `${stationName} 바다타임 ${month}월 데이터 조회 중...`;
+        days.push(...await fetchBadatimeMonth(code, `${year}-${String(month).padStart(2, '0')}`));
+        await sleep(300); // 바다타임 서버 부담을 줄이기 위한 간격
+    }
+    days.push(...december);
+
+    const events = days.map(day => createDetailedTideEvent(stationName, {
+        date: day.date,
+        tide: day.tide,
+        lunar: day.lunar,
+        flow: `${day.flow}%`,
+        highs: day.highs,
+        lows: day.lows,
+        source: '바다타임 (국립해양조사원 제공)'
+    }));
+
+    progressText.textContent = 'CSV 파일 생성 중...';
+    return convertToGoogleCalendarCSV(events);
+}
+
+async function fetchBadatimeMonth(code, month) {
+    const response = await fetch(`/api/badatime?code=${code}&month=${month}`);
+    const data = await response.json();
+    if (!response.ok) {
+        throw new Error(data.error || `HTTP ${response.status}`);
+    }
+    return data.days;
+}
+
+// 국립해양조사원 조석예보(고,저조) API로 물때 캘린더 생성
+async function generateTideCalendarWithAPI(year, stationCode, apiKey, progressText) {
+    const stationName = stationNames[stationCode];
+
+    progressText.textContent = `${year}년 12월 31일 데이터 확인 중...`;
+    const lastDay = await fetchKhoaDay(apiKey, stationCode, `${year}1231`);
+    if (lastDay.length === 0) {
+        throw new Error(`${year}년 ${stationName} 조석예보 데이터가 국립해양조사원 API에 아직 준비되지 않았습니다.`);
+    }
+
+    // 하루씩 조회 (동시에 5건씩)
+    const dates = [];
+    for (let d = new Date(year, 0, 1); d.getFullYear() === Number(year); d.setDate(d.getDate() + 1)) {
+        dates.push(new Date(d));
+    }
+    const extremes = [];
+    for (let i = 0; i < dates.length; i += 5) {
+        progressText.textContent = `${stationName} API 조회 중... ${Math.round(i / dates.length * 100)}%`;
+        const batch = dates.slice(i, i + 5).map(d => formatDateForAPI(d));
+        const results = await Promise.all(batch.map(ds => ds === `${year}1231` ? lastDay : fetchKhoaDay(apiKey, stationCode, ds)));
+        results.forEach((items, k) => items.forEach(item => extremes.push({ dateStr: batch[k], ...item })));
+    }
+
+    // 직전 극치와의 차이(조차) 계산
+    extremes.sort((a, b) => (a.dateStr + a.time).localeCompare(b.dateStr + b.time));
+    extremes.forEach((e, i) => { e.diff = i > 0 ? e.level - extremes[i - 1].level : null; });
+    const maxRange = Math.max(...extremes.map(e => Math.abs(e.diff || 0)));
+
+    const events = dates.map(date => {
+        const dateStr = formatDateForAPI(date);
+        const dayExtremes = extremes.filter(e => e.dateStr === dateStr);
+        const dayRange = Math.max(0, ...dayExtremes.map(e => Math.abs(e.diff || 0)));
+        const lunar = getLunarDate(date);
+        return createDetailedTideEvent(stationName, {
+            date: `${dateStr.slice(0, 4)}-${dateStr.slice(4, 6)}-${dateStr.slice(6)}`,
+            tide: getTideNameFromLunarDay(lunar.day),
+            lunar: `${lunar.month}.${lunar.day}`,
+            flow: `${Math.round(dayRange / maxRange * 100)}% (연중 최대 조차 대비, 최대 조차 ${dayRange}cm)`,
+            highs: dayExtremes.filter(e => e.isHigh),
+            lows: dayExtremes.filter(e => !e.isHigh),
+            source: '국립해양조사원 조석예보(고,저조) API'
+        });
+    });
+
+    progressText.textContent = 'CSV 파일 생성 중...';
+    return convertToGoogleCalendarCSV(events);
+}
+
+// 하루치 고조/저조 조회 → [{ time, level, isHigh }]
+async function fetchKhoaDay(apiKey, stationCode, dateStr) {
+    const params = new URLSearchParams({ key: apiKey, obsCode: stationCode, date: dateStr });
+    const response = await fetch(`/api/khoa?${params}`);
+    const data = await response.json();
+    if (!response.ok) {
+        throw new Error(data.error || `HTTP ${response.status}`);
+    }
+    if (data.OpenAPI_ServiceResponse) {
+        const header = data.OpenAPI_ServiceResponse.cmmMsgHeader;
+        throw new Error(`API 오류: ${header.returnAuthMsg || header.errMsg}`);
+    }
+    const header = data.response && data.response.header;
+    if (header && header.resultCode === '03') {
+        return []; // 데이터 없음
+    }
+    if (!header || header.resultCode !== '00') {
+        throw new Error(`API 오류: ${header ? header.resultMsg : JSON.stringify(data).slice(0, 200)}`);
+    }
+    let items = data.response.body.items ? data.response.body.items.item : [];
+    items = Array.isArray(items) ? items : (items ? [items] : []);
+    return items.map(item => ({
+        time: String(item.predcDt).match(/(\d{2}):(\d{2})/)[0],
+        level: Math.round(Number(item.predcTdlvVl)),
+        isHigh: Number(item.extrSe) === 1 || Number(item.extrSe) === 3
+    }));
+}
+
+// 양력 → 음력 (월, 일)
+const lunarFormatter = new Intl.DateTimeFormat('ko-KR-u-ca-chinese', {
+    timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric'
+});
+function getLunarDate(date) {
+    const noon = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+    const parts = lunarFormatter.formatToParts(noon);
+    return {
+        month: parseInt(parts.find(p => p.type === 'month').value),
+        day: parseInt(parts.find(p => p.type === 'day').value)
+    };
+}
+
+// 음력 일자로 서해 물때 계산 (바다타임 표기와 동일: 1물~13물, 조금, 무시)
+function getTideNameFromLunarDay(lunarDay) {
+    const n = (lunarDay + 6) % 15;
+    if (n === 0) return '무시';
+    if (n === 14) return '조금';
+    return `${n}물`;
 }
 
 // 수동 방식으로 물때 캘린더 생성
@@ -234,55 +374,6 @@ async function generateCalendarFromBase(year, stationCode, baseTideNumber, progr
     return convertToGoogleCalendarCSV(allTideEvents);
 }
 
-// API에서 물때 번호 조회
-async function fetchTideNumberFromAPI(apiKey, stationCode, date) {
-    const dateStr = formatDateForAPI(date);
-    const apiUrl = `http://www.khoa.go.kr/api/oceangrid/tidePredLLWS/search.do`;
-    const params = new URLSearchParams({
-        ServiceKey: apiKey,
-        ObsCode: stationCode,
-        PredDate: dateStr,
-        ResultType: 'json'
-    });
-
-    try {
-        const response = await fetch(`${apiUrl}?${params}`, {
-            method: 'GET',
-            mode: 'cors',
-        });
-
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
-
-        const data = await response.json();
-        
-        if (data.result && data.result.data && data.result.data.length > 0) {
-            // 조석 데이터에서 물때 추정
-            return estimateTideNumberFromAPI(data.result.data, date);
-        } else {
-            throw new Error('API 응답 데이터가 없습니다.');
-        }
-        
-    } catch (error) {
-        throw new Error('API 호출 실패: ' + error.message);
-    }
-}
-
-// API 데이터에서 물때 번호 추정
-function estimateTideNumberFromAPI(tideData, date) {
-    // 간단한 추정 로직 (실제로는 더 복잡한 계산 필요)
-    const levels = tideData.map(item => parseFloat(item.tph_level || item.level || 0));
-    const maxLevel = Math.max(...levels);
-    const minLevel = Math.min(...levels);
-    const tideRange = maxLevel - minLevel;
-    
-    // 조차 기준으로 물때 추정 (간소화된 버전)
-    if (tideRange > 500) return 8; // 사리
-    if (tideRange < 200) return 15; // 조금
-    return Math.round(1 + (tideRange / 600) * 14); // 중간값들
-}
-
 // 물때 이벤트 생성
 function createTideInfoEvent(date, stationName, tideInfo) {
     const eventDate = new Date(date);
@@ -307,6 +398,30 @@ function createTideInfoEvent(date, stationName, tideInfo) {
                    `어업정보: ${fishingInfo}\n` +
                    `데이터 출처: ${dataSource}`,
         location: `${stationName} 관측소`
+    };
+}
+
+// 만조/간조 상세 물때 이벤트 생성
+// info: { date: 'YYYY-MM-DD', tide, lunar, flow, highs: [{time, level, diff}], lows: [...], source }
+function createDetailedTideEvent(stationName, info) {
+    const [y, m, d] = info.date.split('-').map(Number);
+    const eventDate = new Date(y, m - 1, d, 9, 0);
+    const endDate = new Date(y, m - 1, d, 23, 59);
+    const formatExtreme = e => `${e.time} (${e.level}cm${e.diff == null ? '' : `, ${e.diff > 0 ? '+' : ''}${e.diff}`})`;
+
+    return {
+        subject: `${stationName} ${info.tide}`,
+        startDate: formatDateForCSV(eventDate),
+        startTime: formatTimeForCSV(eventDate),
+        endDate: formatDateForCSV(endDate),
+        endTime: formatTimeForCSV(endDate),
+        description: `${stationName} 물때 정보\n` +
+                   `물때: ${info.tide} (음력 ${info.lunar})\n` +
+                   `물흐름: ${info.flow}\n` +
+                   `만조 ▲: ${info.highs.map(formatExtreme).join(' / ') || '없음'}\n` +
+                   `간조 ▼: ${info.lows.map(formatExtreme).join(' / ') || '없음'}\n` +
+                   `데이터 출처: ${info.source}`,
+        location: `${stationName}`
     };
 }
 

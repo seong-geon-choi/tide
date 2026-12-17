@@ -20,7 +20,8 @@
                 <h4>📢 사용 방법 안내</h4>
                 <p>
                     물때 계산 방식을 선택하고, 연도와 관측소를 설정한 후 CSV 파일을 생성하세요.
-                    생성된 파일은 구글 캘린더에 바로 가져올 수 있습니다.
+                    생성된 파일은 구글 캘린더에 바로 가져올 수 있습니다.<br>
+                    ※ 바다타임·API 방식은 <code>node server.js</code> 실행 후 http://localhost:8080 에서 사용하세요.
                 </p>
             </div>
 
@@ -64,29 +65,38 @@
                 <div class="form-group">
                     <label>🔧 물때 계산 방식 선택</label>
                     <div class="radio-group">
+                        <!-- 바다타임 방식 -->
+                        <div class="radio-item selected" data-method="badatime">
+                            <input type="radio" id="method_badatime" name="calculation_method" value="badatime" checked>
+                            <div class="radio-content">
+                                <h4>🌊 바다타임 데이터 방식</h4>
+                                <p>바다타임(국립해양조사원 제공) 날짜별 물때표에서 물때, 물흐름, 만조/간조 시각과 높이를 읽어 CSV를 바로 만듭니다. 선택한 연도의 12월 31일 데이터가 없으면 생성할 수 없습니다.</p>
+                            </div>
+                        </div>
+
                         <!-- API 방식 -->
                         <div class="radio-item" data-method="api">
                             <input type="radio" id="method_api" name="calculation_method" value="api">
                             <div class="radio-content">
                                 <h4>🔗 API 키 입력 방식</h4>
-                                <p>국립해양조사원 API를 사용하여 실제 조석 데이터 기반으로 정확한 물때를 계산합니다.</p>
+                                <p>바다타임에 아직 준비되지 않은 연도는 국립해양조사원 조석예보(고,저조) API로 만조/간조 시각과 높이를 조회합니다. 물때는 음력으로, 물흐름은 연중 최대 조차 대비 비율로 계산합니다.</p>
                                 <div class="conditional-input hidden" id="api_input">
                                     <label for="apiKey">API 서비스 키:</label>
                                     <input type="text" id="apiKey" placeholder="발급받은 API 키를 입력하세요">
                                     <small style="color: #666; display: block; margin-top: 5px;">
-                                        ※ <a href="http://www.khoa.go.kr/oceangrid/khoa/takepart/openapi/openApiKey.do" target="_blank">국립해양조사원 바다누리</a>에서 발급
+                                        ※ <a href="https://www.data.go.kr/data/15156018/openapi.do" target="_blank">공공데이터포털 - 국립해양조사원_조석예보(고, 저조)</a>에서 활용신청 후 발급
                                     </small>
                                 </div>
                             </div>
                         </div>
 
                         <!-- 수동 선택 방식 -->
-                        <div class="radio-item selected" data-method="manual">
-                            <input type="radio" id="method_manual" name="calculation_method" value="manual" checked>
+                        <div class="radio-item" data-method="manual">
+                            <input type="radio" id="method_manual" name="calculation_method" value="manual">
                             <div class="radio-content">
                                 <h4>📝 1월 1일 물때 직접 선택 방식</h4>
                                 <p>해당 연도 1월 1일의 물때를 직접 선택하면, 이후 날짜는 15일 주기로 자동 계산됩니다.</p>
-                                <div class="conditional-input" id="manual_input">
+                                <div class="conditional-input hidden" id="manual_input">
                                     <label for="baseTide">1월 1일 물때:</label>
                                     <select id="baseTide">
                                         <option value="1">1물 (한물)</option>
