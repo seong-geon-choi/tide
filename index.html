@@ -4,100 +4,81 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>서해안 물때 캘린더 생성기</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
-    <div class="container">
-        <!-- 헤더 섹션 -->
-        <div class="header">
-            <h1>🌊 서해안 물때 캘린더 생성기</h1>
-            <p>개선된 UI - 선택형 물때 계산 방식</p>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+                    <path d="M2 18c3.5 0 3.5-4 7-4s3.5 4 7 4 3.5-4 7-4 3.5 4 7 4" />
+                    <path d="M2 24c3.5 0 3.5-4 7-4s3.5 4 7 4 3.5-4 7-4 3.5 4 7 4" />
+                </svg>
+                <span class="brand-name">물때 캘린더</span>
+            </div>
+            <span class="brand-sub">서해 조석 정보 · 구글 캘린더 CSV</span>
         </div>
+    </header>
 
-        <div class="content">
-            <!-- 안내사항 -->
-            <div class="notice-box">
-                <h4>📢 사용 방법 안내</h4>
-                <p>
-                    물때 계산 방식을 선택하고, 연도와 관측소를 설정한 후 CSV 파일을 생성하세요.
-                    생성된 파일은 구글 캘린더에 바로 가져올 수 있습니다.<br>
-                    ※ API 키 입력 방식은 <code>node server.js</code> 실행 후 http://localhost:8080 에서 사용하세요.
-                </p>
-            </div>
-
-            <!-- 사용법 안내 -->
-            <div class="info-box">
-                <h3>📋 구글 캘린더 가져오기 방법</h3>
-                <ul>
-                    <li>구글 캘린더 접속 → 설정(⚙️) → 가져오기 및 내보내기</li>
-                    <li>"선택" 버튼 → 다운로드한 CSV 파일 선택</li>
-                    <li>캘린더 선택 후 "가져오기" 클릭</li>
-                </ul>
-            </div>
-
-            <!-- 폼 영역 -->
+    <main class="layout">
+        <!-- 설정 패널 -->
+        <aside class="panel">
             <form id="tideForm">
-                <!-- 연도 선택 -->
-                <div class="form-group">
-                    <label for="year">📅 연도 선택</label>
-                    <select id="year" name="year" required>
-                        <option value="">연도를 선택하세요</option>
-                    </select>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="year">연도</label>
+                        <select id="year" name="year" required>
+                            <option value="">선택</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="station">관측소</label>
+                        <select id="station" name="station" required>
+                            <option value="">선택</option>
+                            <option value="DT_0001">인천</option>
+                            <option value="DT_0004">평택</option>
+                            <option value="DT_0005">대산(삼길포)</option>
+                            <option value="DT_0006">안흥</option>
+                            <option value="DT_0007" selected>보령</option>
+                            <option value="DT_0008">군산</option>
+                            <option value="DT_0014">영광</option>
+                            <option value="DT_0016">목포</option>
+                        </select>
+                    </div>
                 </div>
 
-                <!-- 관측소 선택 -->
-                <div class="form-group">
-                    <label for="station">🏖️ 서해안 관측소 선택</label>
-                    <select id="station" name="station" required>
-                        <option value="">관측소를 선택하세요</option>
-                        <option value="DT_0001">인천</option>
-                        <option value="DT_0004">평택</option>
-                        <option value="DT_0005">대산</option>
-                        <option value="DT_0006">안흥</option>
-                        <option value="DT_0007" selected>보령 (기본값)</option>
-                        <option value="DT_0008">군산</option>
-                        <option value="DT_0014">영광</option>
-                        <option value="DT_0016">목포</option>
-                    </select>
-                </div>
-
-                <!-- 물때 계산 방식 선택 -->
-                <div class="form-group">
-                    <label>🔧 물때 계산 방식 선택</label>
+                <div class="field">
+                    <span class="field-label">데이터 출처</span>
                     <div class="radio-group">
-                        <!-- 바다타임 방식 -->
                         <div class="radio-item selected" data-method="badatime">
                             <input type="radio" id="method_badatime" name="calculation_method" value="badatime" checked>
                             <div class="radio-content">
-                                <h4>🌊 바다타임 데이터 방식</h4>
-                                <p>바다타임(국립해양조사원 제공) 날짜별 물때표의 물때, 물흐름, 만조/간조 시각과 높이로 미리 만들어 둔 CSV를 바로 내려받습니다. 선택한 연도의 12월 31일 데이터가 바다타임에 없으면 받을 수 없습니다.</p>
+                                <span class="option-title">바다타임</span>
+                                <p>국립해양조사원 제공 물때표. 물때, 물흐름, 만조·간조 시각과 높이를 포함합니다.</p>
                             </div>
                         </div>
 
-                        <!-- API 방식 -->
                         <div class="radio-item" data-method="api">
                             <input type="radio" id="method_api" name="calculation_method" value="api">
                             <div class="radio-content">
-                                <h4>🔗 API 키 입력 방식</h4>
-                                <p>바다타임에 아직 준비되지 않은 연도는 국립해양조사원 조석예보(고,저조) API로 만조/간조 시각과 높이를 조회합니다. 물때는 음력으로, 물흐름은 연중 최대 조차 대비 비율로 계산합니다.</p>
+                                <span class="option-title">국립해양조사원 API</span>
+                                <p>바다타임에 없는 연도를 조회합니다. 로컬 서버(<code>node server.js</code>)에서만 동작합니다.</p>
                                 <div class="conditional-input hidden" id="api_input">
-                                    <label for="apiKey">API 서비스 키:</label>
-                                    <input type="text" id="apiKey" placeholder="발급받은 API 키를 입력하세요">
-                                    <small style="color: #666; display: block; margin-top: 5px;">
-                                        ※ <a href="https://www.data.go.kr/data/15156018/openapi.do" target="_blank">공공데이터포털 - 국립해양조사원_조석예보(고, 저조)</a>에서 활용신청 후 발급
-                                    </small>
+                                    <label for="apiKey">서비스 키</label>
+                                    <input type="text" id="apiKey" placeholder="발급받은 API 키" autocomplete="off">
+                                    <a class="hint-link" href="https://www.data.go.kr/data/15156018/openapi.do" target="_blank" rel="noopener">공공데이터포털에서 키 발급 받기</a>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- 수동 선택 방식 -->
                         <div class="radio-item" data-method="manual">
                             <input type="radio" id="method_manual" name="calculation_method" value="manual">
                             <div class="radio-content">
-                                <h4>📝 1월 1일 물때 직접 선택 방식</h4>
-                                <p>해당 연도 1월 1일의 물때를 직접 선택하면, 이후 날짜는 15일 주기로 자동 계산됩니다.</p>
+                                <span class="option-title">직접 지정</span>
+                                <p>1월 1일 물때를 정하면 15일 주기로 계산합니다. 만조·간조 정보는 없습니다.</p>
                                 <div class="conditional-input hidden" id="manual_input">
-                                    <label for="baseTide">1월 1일 물때:</label>
+                                    <label for="baseTide">1월 1일 물때</label>
                                     <select id="baseTide">
                                         <option value="1">1물 (한물)</option>
                                         <option value="2">2물 (두물)</option>
@@ -121,32 +102,71 @@
                     </div>
                 </div>
 
-                <!-- 생성 버튼 -->
-                <button type="submit" class="generate-btn" id="generateBtn">
-                    📊 CSV 파일 생성하기
-                </button>
+                <div class="actions">
+                    <button type="button" class="btn btn-primary" id="calendarBtn">달력 보기</button>
+                    <button type="submit" class="btn btn-secondary" id="generateBtn">CSV 만들기</button>
+                </div>
             </form>
 
-            <!-- 로딩 표시 -->
+            <!-- 진행 상태 -->
             <div class="loading" id="loading">
-                <div class="loading-spinner"></div>
-                <p>물때 정보를 생성하고 CSV 파일을 만드는 중입니다...<br>
-                   <small id="progressText">잠시만 기다려주세요</small></p>
+                <div class="loading-bar"><span></span></div>
+                <small id="progressText">불러오는 중</small>
             </div>
 
-            <!-- 결과 표시 -->
+            <!-- CSV 결과 -->
             <div class="result" id="result">
-                <h3>✅ 물때 정보 CSV 파일이 성공적으로 생성되었습니다!</h3>
-                <p>아래 링크를 클릭하여 파일을 다운로드하세요.</p>
-                <a href="#" class="download-btn" id="downloadLink" download>📥 물때표 CSV 파일 다운로드</a>
-                <div style="margin-top: 15px; font-size: 0.9em; color: #666;">
-                    <p><strong>구글 캘린더 가져오기:</strong> 구글 캘린더 → 설정 → 가져오기 및 내보내기 → CSV 파일 선택</p>
-                </div>
+                <p class="result-title">CSV 파일이 준비되었습니다</p>
+                <a href="#" class="btn btn-primary btn-block" id="downloadLink" download>파일 다운로드</a>
             </div>
-        </div>
-    </div>
 
-    <script src="tide-csv.js?v=3"></script>
-    <script src="script.js?v=3"></script>
+            <details class="help">
+                <summary>구글 캘린더에 가져오는 방법</summary>
+                <ol>
+                    <li>구글 캘린더 → 설정 → 가져오기 및 내보내기</li>
+                    <li>내려받은 CSV 파일 선택</li>
+                    <li>추가할 캘린더를 고르고 가져오기</li>
+                </ol>
+                <p>모든 일정은 종일 일정으로 등록됩니다. 물때 전용 캘린더를 따로 만들어 두면 관리가 편합니다.</p>
+            </details>
+        </aside>
+
+        <!-- 달력 영역 -->
+        <section class="board">
+            <div class="calendar hidden" id="calendar">
+                <div class="cal-header">
+                    <h2 id="calTitle"></h2>
+                    <div class="cal-navs">
+                        <button type="button" class="cal-nav" id="calPrev" aria-label="이전 달">
+                            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
+                        </button>
+                        <button type="button" class="cal-nav" id="calNext" aria-label="다음 달">
+                            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" /></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="cal-grid" id="calGrid"></div>
+                <p class="cal-note">
+                    <span class="legend legend-high">▲ 만조</span>
+                    <span class="legend legend-low">▼ 간조</span>
+                    <span>높이 cm · 배경 곡선은 하루 동안의 조위 변화 (연중 최저~최고 기준)</span>
+                </p>
+            </div>
+
+            <div class="empty-state">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                    <rect x="8" y="12" width="48" height="44" rx="6" />
+                    <path d="M8 24h48M20 8v8M44 8v8" />
+                    <path class="wave" d="M14 42c4 0 4-6 9-6s5 6 9 6 4-6 9-6 5 6 9 6" />
+                </svg>
+                <p class="empty-title">달력을 불러오세요</p>
+                <p>연도와 관측소를 고른 뒤 <strong>달력 보기</strong>를 누르면<br>날짜별 물때와 조위 곡선이 여기에 표시됩니다.</p>
+            </div>
+        </section>
+    </main>
+
+    <script src="tide-csv.js?v=6"></script>
+    <script src="script.js?v=6"></script>
+    <script src="calendar.js?v=6"></script>
 </body>
 </html>

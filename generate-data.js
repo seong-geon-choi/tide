@@ -1,14 +1,15 @@
-// 바다타임 데이터로 구글 캘린더용 물때 CSV를 미리 생성해 csv/ 폴더에 저장
-// 해당 연도 12월 31일 데이터가 있는 연도만 생성 (없으면 건너뜀)
-// 실행: node generate-csv.js   → 결과를 커밋/푸시하면 GitHub Pages에서 바로 내려받을 수 있음
+// 바다타임 날짜별 물때 데이터를 미리 받아 data/관측소코드_연도.json 으로 저장
+// 웹 페이지는 이 파일로 CSV를 만들고 달력을 그린다.
+// 해당 연도 12월 31일 데이터가 있는 연도만 저장 (없으면 건너뜀)
+// 실행: node generate-data.js   → 결과를 커밋/푸시하면 GitHub Pages에서 바로 사용 가능
 
 const fs = require('fs');
 const path = require('path');
-const { stationNames, badatimeCodes, parseBadatimeMonth, createDetailedTideEvent, convertToGoogleCalendarCSV } = require('./tide-csv');
+const { stationNames, badatimeCodes, parseBadatimeMonth } = require('./tide-csv');
 
 const FIRST_YEAR = 2026;
 const LAST_YEAR = 2035;
-const OUT_DIR = path.join(__dirname, 'csv');
+const OUT_DIR = path.join(__dirname, 'data');
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -39,18 +40,9 @@ async function main() {
             }
             days.push(...december);
 
-            const events = days.map(day => createDetailedTideEvent(stationName, {
-                date: day.date,
-                tide: day.tide,
-                lunar: day.lunar,
-                flow: `${day.flow}%`,
-                highs: day.highs,
-                lows: day.lows,
-                source: '바다타임 (국립해양조사원 제공)'
-            }));
-            const file = path.join(OUT_DIR, `${stationCode}_${year}.csv`);
-            fs.writeFileSync(file, convertToGoogleCalendarCSV(events));
-            console.log(`${stationName} ${year}년: ${events.length}일 → ${path.relative(__dirname, file)}`);
+            const file = path.join(OUT_DIR, `${stationCode}_${year}.json`);
+            fs.writeFileSync(file, JSON.stringify({ stationCode, year, days }));
+            console.log(`${stationName} ${year}년: ${days.length}일 → ${path.relative(__dirname, file)}`);
         }
     }
 }

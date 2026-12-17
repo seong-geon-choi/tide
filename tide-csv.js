@@ -1,10 +1,10 @@
-// 물때 CSV 공용 모듈 — 브라우저(index.html)와 Node(generate-csv.js)가 함께 사용
+// 물때 공용 모듈 — 브라우저(index.html)와 Node(generate-data.js)가 함께 사용
 
 // 관측소 정보
 const stationNames = {
     'DT_0001': '인천',
     'DT_0004': '평택', 
-    'DT_0005': '대산',
+    'DT_0005': '대산(삼길포)',
     'DT_0006': '안흥',
     'DT_0007': '보령',
     'DT_0008': '군산',
@@ -28,16 +28,12 @@ const badatimeCodes = {
 // info: { date: 'YYYY-MM-DD', tide, lunar, flow, highs: [{time, level, diff}], lows: [...], source }
 function createDetailedTideEvent(stationName, info) {
     const [y, m, d] = info.date.split('-').map(Number);
-    const eventDate = new Date(y, m - 1, d, 9, 0);
-    const endDate = new Date(y, m - 1, d, 23, 59);
+    const eventDate = new Date(y, m - 1, d);
     const formatExtreme = e => `${e.time} (${e.level}cm${e.diff == null ? '' : `, ${e.diff > 0 ? '+' : ''}${e.diff}`})`;
 
     return {
         subject: `${stationName} ${info.tide}`,
-        startDate: formatDateForCSV(eventDate),
-        startTime: formatTimeForCSV(eventDate),
-        endDate: formatDateForCSV(endDate),
-        endTime: formatTimeForCSV(endDate),
+        date: formatDateForCSV(eventDate),
         description: `${stationName} 물때 정보\n` +
                    `물때: ${info.tide} (음력 ${info.lunar})\n` +
                    `물흐름: ${info.flow}\n` +
@@ -83,27 +79,18 @@ function formatDateForCSV(date) {
     return `${month}/${day}/${year}`;
 }
 
-function formatTimeForCSV(date) {
-    const hours = date.getHours();
-    const minutes = String(date.getMinutes()).padStart(2, '0');
-    const ampm = hours >= 12 ? 'PM' : 'AM';
-    const hour12 = hours % 12 || 12;
-    return `${hour12}:${minutes} ${ampm}`;
-}
-
 function escapeCSV(text) {
     if (!text) return '';
     return text.toString().replace(/"/g, '""');
 }
 
-// CSV 변환 함수
+// CSV 변환 함수 (모든 일정을 종일 일정으로 등록)
 function convertToGoogleCalendarCSV(events) {
     const headers = [
         'Subject',
         'Start Date',
-        'Start Time', 
         'End Date',
-        'End Time',
+        'All Day Event',
         'Description',
         'Location'
     ];
@@ -112,20 +99,15 @@ function convertToGoogleCalendarCSV(events) {
     csvContent += headers.join(',') + '\n';
     
     // 날짜순 정렬
-    events.sort((a, b) => {
-        const dateA = new Date(a.startDate + ' ' + a.startTime);
-        const dateB = new Date(b.startDate + ' ' + b.startTime);
-        return dateA - dateB;
-    });
+    events.sort((a, b) => new Date(a.date) - new Date(b.date));
     
     // CSV 행 생성
     events.forEach(event => {
         const row = [
             `"${escapeCSV(event.subject)}"`,
-            `"${event.startDate}"`,
-            `"${event.startTime}"`,
-            `"${event.endDate}"`,
-            `"${event.endTime}"`,
+            `"${event.date}"`,
+            `"${event.date}"`,
+            '"True"',
             `"${escapeCSV(event.description)}"`,
             `"${escapeCSV(event.location)}"`
         ];
@@ -136,5 +118,5 @@ function convertToGoogleCalendarCSV(events) {
 }
 
 if (typeof module !== 'undefined') {
-    module.exports = { stationNames, badatimeCodes, parseBadatimeMonth, createDetailedTideEvent, convertToGoogleCalendarCSV };
+    module.exports = { stationNames, badatimeCodes, parseBadatimeMonth };
 }

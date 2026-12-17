@@ -1,0 +1,182 @@
+// 물때 달력 보기 — 날짜 칸 배경에 하루(0~24시) 조위 변화를 사인 곡선으로 그린다
+// 만조/간조 사이는 코사인 보간: h(t) = h1 + (h2 - h1) * (1 - cos(π·(t - t1)/(t2 - t1))) / 2
+
+const calendarState = {
+    method: null, stationCode: null, apiKey: '',
+    year: null, month: null,  // month: 1~12
+    years: {}                 // 연도 → loadYearData 결과
+};
+
+document.getElementById('calendarBtn').addEventListener('click', async function() {
+    try {
+        const { year, stationCode, method, apiKey } = readFormSelection();
+        if (method === 'manual') {
+            alert('달력 보기는 만조/간조 높이 정보가 있는 바다타임·API 방식에서만 볼 수 있습니다.');
+            return;
+        }
+        Object.assign(calendarState, { method, stationCode, apiKey, years: {} });
+        const today = new Date();
+        const month = today.getFullYear() === year ? today.getMonth() + 1 : 1;
+        if (await showMonth(year, month)) {
+            document.getElementById('calendar').scrollIntoView({ behavior: 'smooth' });
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        alert('오류가 발생했습니다: ' + error.message);
+    }
+});
+
+document.getElementById('calPrev').addEventListener('click', () => moveMonth(-1));
+document.getElementById('calNext').addEventListener('click', () => moveMonth(1));
+
+function moveMonth(delta) {
+    const index = calendarState.year * 12 + (calendarState.month - 1) + delta;
+    showMonth(Math.floor(index / 12), index % 12 + 1);
+}
+
+// 해당 월을 표시 (필요하면 그 해 데이터를 불러옴). 표시하면 true
+async function showMonth(year, month) {
+    if (year < FIRST_YEAR || year > LAST_YEAR) return false;
+
+    if (!calendarState.years[year]) {
+        const loadingDiv = document.getElementById('loading');
+        const buttons = [document.getElementById('calendarBtn'), document.getElementById('calPrev'), document.getElementById('calNext')];
+        loadingDiv.style.display = 'block';
+        buttons.forEach(b => { b.disabled = true; });
+        try {
+            const { method, stationCode, apiKey } = calendarState;
+            const yearData = await loadYearData(method, year, stationCode, apiKey, document.getElementById('progressText'));
+            if (!yearData) {
+                alert(notReadyMessage(method, year, stationCode));
+                return false;
+            }
+            calendarState.years[year] = yearData;
+        } catch (error) {
+            console.error('Error:', error);
+            alert('오류가 발생했습니다: ' + error.message);
+            return false;
+        } finally {
+            loadingDiv.style.display = 'none';
+            buttons.forEach(b => { b.disabled = false; });
+            updateNavButtons();
+        }
+    }
+
+    calendarState.year = year;
+    calendarState.month = month;
+    renderCalendar();
+    return true;
+}
+
+function updateNavButtons() {
+    const { year, month } = calendarState;
+    document.getElementById('calPrev').disabled = year === FIRST_YEAR && month === 1;
+    document.getElementById('calNext').disabled = year === LAST_YEAR && month === 12;
+}
+
+function renderCalendar() {
+    const { year, month, stationCode } = calendarState;
+    const yearData = calendarState.years[year];
+    const daysByDate = new Map(yearData.days.map(day => [day.date, day]));
+    const extremes = collectExtremes();
+    const levels = yearData.days.flatMap(day => [...day.highs, ...day.lows].map(e => e.level));
+    const range = { min: Math.min(...levels), max: Math.max(...levels) };
+    const todayStr = toDateStr(new Date());
+
+    document.getElementById('calTitle').textContent = `${stationNames[stationCode]} · ${year}년 ${month}월`;
+    updateNavButtons();
+
+    const grid = document.getElementById('calGrid');
+    grid.innerHTML = ['일', '월', '화', '수', '목', '금', '토']
+        .map(w => `<div class="cal-weekday">${w}</div>`).join('');
+
+    const firstWeekday = new Date(year, month - 1, 1).getDay();
+    const lastDate = new Date(year, month, 0).getDate();
+    for (let i = 0; i < firstWeekday; i++) {
+        grid.insertAdjacentHTML('beforeend', '<div class="cal-day empty"></div>');
+    }
+    for (let d = 1; d <= lastDate; d++) {
+        const dateStr = toDateStr(new Date(year, month - 1, d));
+        const day = daysByDate.get(dateStr);
+        const weekday = (firstWeekday + d - 1) % 7;
+        const classes = ['cal-day', weekday === 0 ? 'sun' : weekday === 6 ? 'sat' : '', dateStr === todayStr ? 'today' : ''];
+        grid.insertAdjacentHTML('beforeend', `
+            <div class="${classes.join(' ').trim()}" title="${escapeHtml(dayTooltip(day))}">
+                ${day ? waveSvg(dateStr, extremes, range) : ''}
+                <div class="cal-top"><span class="cal-date">${d}</span><span class="cal-tide">${day ? day.tide : ''}</span></div>
+                ${day ? `<div class="cal-flow">물흐름 ${day.flow}%</div>` : ''}
+                ${day ? sortedExtremes(day).map(e =>
+                    `<div class="cal-ext ${e.isHigh ? 'high' : 'low'}">${e.isHigh ? '▲' : '▼'}${e.time} <b>${e.level}</b></div>`).join('') : ''}
+            </div>`);
+    }
+    for (let i = (firstWeekday + lastDate) % 7; i > 0 && i < 7; i++) {
+        grid.insertAdjacentHTML('beforeend', '<div class="cal-day empty"></div>');
+    }
+
+    document.getElementById('calendar').classList.remove('hidden');
+}
+
+// 불러온 모든 연도의 만조/간조를 시간순으로 (연도 경계에서도 곡선이 이어지도록)
+function collectExtremes() {
+    return Object.values(calendarState.years)
+        .flatMap(yearData => yearData.days.flatMap(day => sortedExtremes(day).map(e => ({
+            t: toMinutes(day.date, e.time),
+            level: e.level
+        }))))
+        .sort((a, b) => a.t - b.t);
+}
+
+// 하루치 조위 곡선 SVG (가로 0~1440분, 세로 0~100)
+function waveSvg(dateStr, extremes, range) {
+    const start = toMinutes(dateStr, '00:00');
+    const span = Math.max(1, range.max - range.min);
+    const points = [];
+    let i = 0;
+    for (let m = 0; m <= 1440; m += 10) {
+        const t = start + m;
+        while (i < extremes.length - 2 && extremes[i + 1].t <= t) i++;
+        const y = 95 - (levelAt(extremes, i, t) - range.min) / span * 85;
+        points.push(`${m},${y.toFixed(1)}`);
+    }
+    const line = `M${points.join(' L')}`;
+    return `<svg class="cal-wave" viewBox="0 0 1440 100" preserveAspectRatio="none" aria-hidden="true">
+        <path class="area" d="${line} L1440,100 L0,100 Z"/>
+        <path class="line" d="${line}"/>
+    </svg>`;
+}
+
+// extremes[i] ~ extremes[i+1] 구간에서 시각 t의 조위 (범위 밖이면 가장 가까운 극치 높이)
+function levelAt(extremes, i, t) {
+    const a = extremes[i], b = extremes[i + 1];
+    if (!b || t <= a.t) return a.level;
+    if (t >= b.t) return b.level;
+    const ratio = (t - a.t) / (b.t - a.t);
+    return a.level + (b.level - a.level) * (1 - Math.cos(Math.PI * ratio)) / 2;
+}
+
+function sortedExtremes(day) {
+    return [
+        ...day.highs.map(e => ({ ...e, isHigh: true })),
+        ...day.lows.map(e => ({ ...e, isHigh: false }))
+    ].sort((a, b) => a.time.localeCompare(b.time));
+}
+
+function dayTooltip(day) {
+    if (!day) return '데이터 없음';
+    const ext = sortedExtremes(day).map(e => `${e.isHigh ? '만조' : '간조'} ${e.time} ${e.level}cm`).join('\n');
+    return `${day.tide} (음력 ${day.lunar})\n물흐름 ${day.flowText}\n${ext}`;
+}
+
+function toMinutes(dateStr, time) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const [hh, mm] = time.split(':').map(Number);
+    return Date.UTC(y, m - 1, d, hh, mm) / 60000;
+}
+
+function toDateStr(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function escapeHtml(text) {
+    return text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
