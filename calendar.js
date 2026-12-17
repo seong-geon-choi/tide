@@ -2,19 +2,19 @@
 // 만조/간조 사이는 코사인 보간: h(t) = h1 + (h2 - h1) * (1 - cos(π·(t - t1)/(t2 - t1))) / 2
 
 const calendarState = {
-    method: null, stationCode: null, apiKey: '',
+    method: null, stationCode: null,
     year: null, month: null,  // month: 1~12
     years: {}                 // 연도 → loadYearData 결과
 };
 
 document.getElementById('calendarBtn').addEventListener('click', async function() {
     try {
-        const { year, stationCode, method, apiKey } = readFormSelection();
+        const { year, stationCode, method } = readFormSelection();
         if (method === 'manual') {
-            alert('달력 보기는 만조/간조 높이 정보가 있는 바다타임·API 방식에서만 볼 수 있습니다.');
+            alert('달력 보기는 만조/간조 높이 정보가 있는 바다타임 방식에서만 볼 수 있습니다.');
             return;
         }
-        Object.assign(calendarState, { method, stationCode, apiKey, years: {} });
+        Object.assign(calendarState, { method, stationCode, years: {} });
         const today = new Date();
         const month = today.getFullYear() === year ? today.getMonth() + 1 : 1;
         if (await showMonth(year, month)) {
@@ -59,10 +59,10 @@ async function showMonth(year, month) {
         loadingDiv.style.display = 'block';
         buttons.forEach(b => { b.disabled = true; });
         try {
-            const { method, stationCode, apiKey } = calendarState;
-            const yearData = await loadYearData(method, year, stationCode, apiKey, document.getElementById('progressText'));
+            const { stationCode } = calendarState;
+            const yearData = await loadYearData(year, stationCode, document.getElementById('progressText'));
             if (!yearData) {
-                alert(notReadyMessage(method, year, stationCode));
+                alert(notReadyMessage(year, stationCode));
                 return false;
             }
             calendarState.years[year] = yearData;
@@ -80,27 +80,25 @@ async function showMonth(year, month) {
     calendarState.year = year;
     calendarState.month = month;
     renderCalendar();
-    // 새로고침해도 보던 달력을 다시 열 수 있게 주소 #에 저장 (API 키는 저장하지 않음)
+    // 새로고침해도 보던 달력을 다시 열 수 있게 주소 #에 저장
     history.replaceState(null, '', `#${calendarState.method}/${calendarState.stationCode}/${year}-${String(month).padStart(2, '0')}`);
     return true;
 }
 
 // 주소 #바다타임방식/관측소/연-월 이 있으면 설정을 복원하고 그 달력을 다시 연다
 document.addEventListener('DOMContentLoaded', () => {
-    const match = location.hash.match(/^#(badatime|api)\/(\d+)\/(\d{4})-(\d{2})$/);
+    const match = location.hash.match(/^#(badatime)\/(\d+)\/(\d{4})-(\d{2})$/);
     if (!match) return;
     const [, method, stationCode, yearText, monthText] = match;
     const year = Number(yearText), month = Number(monthText);
     if (!stationNames[stationCode] || year < FIRST_YEAR || year > LAST_YEAR || month < 1 || month > 12) return;
 
-    document.getElementById('station').value = stationCode;
+    selectStation(stationCode);
     document.getElementById('year').value = year;
     document.querySelector(`input[name="calculation_method"][value="${method}"]`).checked = true;
     updateRadioSelection();
 
-    const apiKey = document.getElementById('apiKey').value.trim();
-    if (method === 'api' && !apiKey) return;  // API 키는 저장하지 않으므로 다시 입력해야 함
-    Object.assign(calendarState, { method, stationCode, apiKey, years: {} });
+    Object.assign(calendarState, { method, stationCode, years: {} });
     showMonth(year, month);
 });
 
@@ -140,7 +138,7 @@ function renderCalendar() {
             <div class="${classes.join(' ').trim()}" title="${escapeHtml(dayTooltip(day))}">
                 ${day ? waveSvg(dateStr, extremes, range) : ''}
                 <div class="cal-top"><span class="cal-date">${d}</span><span class="cal-tide">${day ? day.tide : ''}</span></div>
-                ${day ? `<div class="cal-flow">물흐름 ${day.flow}%</div>` : ''}
+                ${day ? `<div class="cal-flow" title="물흐름 ${day.flow}%"><span class="cal-flow-bar"><i style="width:${Math.min(100, Math.max(0, day.flow))}%"></i></span><span class="cal-flow-text">${day.flow}%</span></div>` : ''}
                 ${day ? sortedExtremes(day).map(e =>
                     `<div class="cal-ext ${e.isHigh ? 'high' : 'low'}">${e.isHigh ? '▲' : '▼'}${e.time} <b>${e.level}</b></div>`).join('') : ''}
             </div>`);
