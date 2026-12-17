@@ -215,12 +215,22 @@ async function generateTideCalendarFromBadatime(year, stationCode, progressText)
     return convertToGoogleCalendarCSV(events);
 }
 
-async function fetchBadatimeMonth(code, month) {
-    const response = await fetch(`/api/badatime?code=${code}&month=${month}`);
+// 로컬 중계 서버(server.js) 호출. 서버 없이 열린 페이지(예: GitHub Pages)면 안내 메시지로 실패
+async function fetchLocalApi(url) {
+    const response = await fetch(url);
+    if (!(response.headers.get('Content-Type') || '').includes('application/json')) {
+        throw new Error('바다타임·API 방식은 로컬 서버에서만 사용할 수 있습니다.\n' +
+                        '터미널에서 node server.js 실행 후 http://localhost:8080 으로 접속하세요.');
+    }
     const data = await response.json();
     if (!response.ok) {
         throw new Error(data.error || `HTTP ${response.status}`);
     }
+    return data;
+}
+
+async function fetchBadatimeMonth(code, month) {
+    const data = await fetchLocalApi(`/api/badatime?code=${code}&month=${month}`);
     return data.days;
 }
 
@@ -275,11 +285,7 @@ async function generateTideCalendarWithAPI(year, stationCode, apiKey, progressTe
 // 하루치 고조/저조 조회 → [{ time, level, isHigh }]
 async function fetchKhoaDay(apiKey, stationCode, dateStr) {
     const params = new URLSearchParams({ key: apiKey, obsCode: stationCode, date: dateStr });
-    const response = await fetch(`/api/khoa?${params}`);
-    const data = await response.json();
-    if (!response.ok) {
-        throw new Error(data.error || `HTTP ${response.status}`);
-    }
+    const data = await fetchLocalApi(`/api/khoa?${params}`);
     if (data.OpenAPI_ServiceResponse) {
         const header = data.OpenAPI_ServiceResponse.cmmMsgHeader;
         throw new Error(`API 오류: ${header.returnAuthMsg || header.errMsg}`);
