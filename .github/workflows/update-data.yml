@@ -1,6 +1,7 @@
 name: update-data
 
 # 매월 바다타임에 새 연도 물때 데이터가 올라왔는지 확인하고, 있으면 data/에 저장해 커밋한다.
+# 구독용 캘린더 ics/도 함께 갱신되어, 구독자 캘린더에 새 연도 일정이 자동으로 추가된다.
 # 이미 받은 연도는 건너뛰므로 평소에는 관측소별 12월 확인 요청만 하고 끝난다.
 on:
   schedule:
@@ -34,7 +35,7 @@ jobs:
         run: |
           git config user.name  "tide-bot"
           git config user.email "tide-bot@users.noreply.github.com"
-          git add data/
+          git add data/ ics/
           if git diff --cached --quiet; then
             echo "새 데이터 없음"
           else

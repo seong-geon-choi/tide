@@ -112,5 +112,5 @@ function convertToGoogleCalendarCSV(events) {
 }
 
 if (typeof module !== 'undefined') {
-    module.exports = { stationNames, parseBadatimeMonth };
+    module.exports = { stationNames, parseBadatimeMonth, createDetailedTideEvent };
 }

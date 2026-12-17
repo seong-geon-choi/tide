@@ -98,6 +98,13 @@ function selectStation(code) {
     document.getElementById('station').value = code;
     document.getElementById('stationButtonText').textContent = stationNames[code];
     buildStationMenu();
+    // 구글 캘린더 구독 링크 (webcal 주소를 cid로 넘기면 '캘린더 추가' 화면이 열림)
+    const webcal = icsUrl(code).replace(/^https?:/, 'webcal:');
+    document.getElementById('subscribeLink').href = `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`;
+}
+
+function icsUrl(code) {
+    return new URL(`ics/${code}.ics`, location.href).href;
 }
 
 function setupStationPicker() {
@@ -183,6 +190,18 @@ function setupFavoriteDrag() {
     document.addEventListener('pointerup', drop);
     document.addEventListener('pointercancel', drop);
 }
+
+// 애플·아웃룩 등에서 'URL로 구독'할 때 쓸 주소 복사
+document.getElementById('copyIcsLink').addEventListener('click', async e => {
+    const url = icsUrl(document.getElementById('station').value);
+    try {
+        await navigator.clipboard.writeText(url);
+        e.target.textContent = '주소를 복사했습니다';
+    } catch {
+        prompt('아래 주소를 복사하세요', url);
+    }
+    setTimeout(() => { e.target.textContent = '다른 캘린더 앱용 주소 복사'; }, 2000);
+});
 
 // 라디오 버튼 및 UI 이벤트 설정
 function setupRadioListeners() {
