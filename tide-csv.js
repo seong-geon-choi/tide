@@ -34,12 +34,10 @@ function createDetailedTideEvent(stationName, info) {
     return {
         subject: `${stationName} ${info.tide}`,
         date: formatDateForCSV(eventDate),
-        description: `${stationName} 물때 정보\n` +
-                   `물때: ${info.tide} (음력 ${info.lunar})\n` +
+        description: `물때: ${info.tide} (음력 ${info.lunar})\n` +
                    `물흐름: ${info.flow}\n` +
                    `만조 ▲: ${info.highs.map(formatExtreme).join(' / ') || '없음'}\n` +
-                   `간조 ▼: ${info.lows.map(formatExtreme).join(' / ') || '없음'}\n` +
-                   `데이터 출처: ${info.source}`,
+                   `간조 ▼: ${info.lows.map(formatExtreme).join(' / ') || '없음'}`,
         location: `${stationName}`
     };
 }

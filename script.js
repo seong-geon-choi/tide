@@ -367,17 +367,13 @@ async function generateCalendarFromBase(year, stationCode, baseTideNumber, progr
 // 물때 이벤트 생성
 function createTideInfoEvent(date, stationName, tideInfo) {
     const fishingInfo = getFishingInfo(tideInfo.number);
-    const dataSource = tideInfo.isAPIData ? 'API 조회 데이터' : '수동 선택 기준';
-    
     return {
         subject: `${stationName} ${tideInfo.name}`,
         date: formatDateForCSV(date),
-        description: `${stationName} 관측소 물때 정보\n` +
-                   `물때: ${tideInfo.name}\n` +
+        description: `물때: ${tideInfo.name}\n` +
                    `조류 강도: ${tideInfo.strength}\n` +
                    `특징: ${tideInfo.description}\n` +
-                   `어업정보: ${fishingInfo}\n` +
-                   `데이터 출처: ${dataSource}`,
+                   `어업정보: ${fishingInfo}`,
         location: `${stationName} 관측소`
     };
 }
