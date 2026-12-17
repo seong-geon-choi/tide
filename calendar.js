@@ -87,7 +87,7 @@ async function showMonth(year, month) {
 
 // 주소 #바다타임방식/관측소/연-월 이 있으면 설정을 복원하고 그 달력을 다시 연다
 document.addEventListener('DOMContentLoaded', () => {
-    const match = location.hash.match(/^#(badatime|api)\/(DT_\d{4})\/(\d{4})-(\d{2})$/);
+    const match = location.hash.match(/^#(badatime|api)\/(\d+)\/(\d{4})-(\d{2})$/);
     if (!match) return;
     const [, method, stationCode, yearText, monthText] = match;
     const year = Number(yearText), month = Number(monthText);

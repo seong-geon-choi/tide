@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>서해안 물때 캘린더 생성기</title>
+    <title>물때 캘린더 생성기</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-    <link rel="stylesheet" href="style.css?v=10">
+    <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
     <header class="topbar">
@@ -17,7 +17,7 @@
                 </svg>
                 <span class="brand-name">물때 캘린더</span>
             </div>
-            <span class="brand-sub">서해 조석 정보 · 구글 캘린더 CSV</span>
+            <span class="brand-sub">전국 조석 정보 · 구글 캘린더 CSV</span>
         </div>
     </header>
 
@@ -34,19 +34,15 @@
                     </div>
                     <div class="field">
                         <label for="station">관측소</label>
-                        <select id="station" name="station" required>
-                            <option value="">선택</option>
-                            <option value="DT_0001">인천</option>
-                            <option value="DT_0004">평택</option>
-                            <option value="DT_0005">대산(삼길포)</option>
-                            <option value="DT_0006">안흥</option>
-                            <option value="DT_0007" selected>보령</option>
-                            <option value="DT_0008">군산</option>
-                            <option value="DT_0014">영광</option>
-                            <option value="DT_0016">목포</option>
-                        </select>
+                        <select id="station" name="station" required></select>
                     </div>
                 </div>
+
+                <details class="fav-editor">
+                    <summary>즐겨찾기 관측소 편집</summary>
+                    <p class="hint">체크한 관측소가 관측소 목록 맨 위에 표시됩니다.</p>
+                    <div id="favList"></div>
+                </details>
 
                 <div class="field">
                     <span class="field-label">데이터 출처</span>
@@ -165,8 +161,8 @@
         </section>
     </main>
 
-    <script src="tide-csv.js?v=7"></script>
-    <script src="script.js?v=7"></script>
-    <script src="calendar.js?v=9"></script>
+    <script src="tide-csv.js?v=8"></script>
+    <script src="script.js?v=10"></script>
+    <script src="calendar.js?v=10"></script>
 </body>
 </html>

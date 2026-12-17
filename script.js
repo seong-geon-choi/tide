@@ -55,12 +55,53 @@ document.addEventListener('DOMContentLoaded', function() {
         yearSelect.appendChild(option);
     }
 
-    // 보령을 기본 선택으로 설정
-    document.getElementById('station').value = 'DT_0007';
+    // 관측소 목록 (즐겨찾기 먼저), 보령을 기본 선택으로 설정
+    buildStationOptions();
+    document.getElementById('station').value = '127';
+    buildFavoriteList();
 
     // 라디오 버튼 이벤트 리스너
     setupRadioListeners();
 });
+
+// 즐겨찾기 관측소 — 브라우저(localStorage)에 저장. 처음에는 기존 서해 8곳
+const FAVORITES_KEY = 'tideFavoriteStations';
+function getFavorites() {
+    const saved = JSON.parse(localStorage.getItem(FAVORITES_KEY) || 'null');
+    return (saved || ['158', '149', '145', '132', '127', '120', '111', '105']).filter(code => stationNames[code]);
+}
+
+// 관측소 풀다운: 즐겨찾기 그룹을 맨 위에, 나머지는 지역별 그룹
+function buildStationOptions() {
+    const select = document.getElementById('station');
+    const selected = select.value;
+    const favorites = getFavorites();
+    const group = (label, codes) => codes.length === 0 ? '' :
+        `<optgroup label="${label}">` + codes.map(code => `<option value="${code}">${stationNames[code]}</option>`).join('') + '</optgroup>';
+    const byName = codes => codes.sort((a, b) => stationNames[a].localeCompare(stationNames[b], 'ko'));
+
+    select.innerHTML = group('★ 즐겨찾기', byName([...favorites])) +
+        Object.entries(stationRegions).map(([region, stations]) =>
+            group(region, byName(Object.keys(stations).filter(code => !favorites.includes(code))))).join('');
+    if (selected) select.value = selected;
+}
+
+// 즐겨찾기 편집 목록: 지역별 체크박스
+function buildFavoriteList() {
+    const favorites = getFavorites();
+    const list = document.getElementById('favList');
+    list.innerHTML = Object.entries(stationRegions).map(([region, stations]) =>
+        `<div class="fav-region"><span class="fav-region-name">${region}</span><div class="fav-items">` +
+        Object.keys(stations).sort((a, b) => stations[a].localeCompare(stations[b], 'ko')).map(code =>
+            `<label><input type="checkbox" value="${code}"${favorites.includes(code) ? ' checked' : ''}> ${stations[code]}</label>`
+        ).join('') + '</div></div>').join('');
+
+    list.addEventListener('change', () => {
+        const checked = [...list.querySelectorAll('input:checked')].map(input => input.value);
+        localStorage.setItem(FAVORITES_KEY, JSON.stringify(checked));
+        buildStationOptions();
+    });
+}
 
 // 라디오 버튼 및 UI 이벤트 설정
 function setupRadioListeners() {
@@ -221,6 +262,9 @@ async function fetchLocalApi(url) {
 // 국립해양조사원 조석예보(고,저조) API로 1년치 조회. 12월 31일 데이터가 없으면 null
 async function fetchKhoaYear(year, stationCode, apiKey, progressText) {
     const stationName = stationNames[stationCode];
+    if (!khoaCodes[stationCode]) {
+        throw new Error(`${stationName}은(는) 국립해양조사원 조석예보 지점이 아니어서 API로 조회할 수 없습니다. 바다타임 방식을 사용하세요.`);
+    }
 
     progressText.textContent = `${year}년 12월 31일 데이터 확인 중...`;
     const lastDay = await fetchKhoaDay(apiKey, stationCode, `${year}1231`);
@@ -228,17 +272,17 @@ async function fetchKhoaYear(year, stationCode, apiKey, progressText) {
         return null;
     }
 
-    // 하루씩 조회 (동시에 5건씩)
+    // 하루씩 차례로 조회 (API의 초당 요청 제한 때문에 동시에 보내지 않음)
     const dates = [];
     for (let d = new Date(year, 0, 1); d.getFullYear() === year; d.setDate(d.getDate() + 1)) {
         dates.push(new Date(d));
     }
     const extremes = [];
-    for (let i = 0; i < dates.length; i += 5) {
+    for (let i = 0; i < dates.length; i++) {
         progressText.textContent = `${stationName} API 조회 중... ${Math.round(i / dates.length * 100)}%`;
-        const batch = dates.slice(i, i + 5).map(d => formatDateForAPI(d));
-        const results = await Promise.all(batch.map(ds => ds === `${year}1231` ? lastDay : fetchKhoaDay(apiKey, stationCode, ds)));
-        results.forEach((items, k) => items.forEach(item => extremes.push({ dateStr: batch[k], ...item })));
+        const dateStr = formatDateForAPI(dates[i]);
+        const items = dateStr === `${year}1231` ? lastDay : await fetchKhoaDay(apiKey, stationCode, dateStr);
+        items.forEach(item => extremes.push({ dateStr, ...item }));
     }
 
     // 직전 극치와의 차이(조차) 계산
@@ -254,7 +298,7 @@ async function fetchKhoaYear(year, stationCode, apiKey, progressText) {
         const lunar = getLunarDate(date);
         return {
             date: `${dateStr.slice(0, 4)}-${dateStr.slice(4, 6)}-${dateStr.slice(6)}`,
-            tide: getTideNameFromLunarDay(lunar.day),
+            tide: getTideNameFromLunarDay(lunar.day, stationRegions['서해'][stationCode] !== undefined),
             lunar: `${lunar.month}.${lunar.day}`,
             flow,
             flowText: `${flow}% (연중 최대 조차 대비, 최대 조차 ${dayRange}cm)`,
@@ -267,21 +311,26 @@ async function fetchKhoaYear(year, stationCode, apiKey, progressText) {
 }
 
 // 하루치 고조/저조 조회 → [{ time, level, isHigh }]
-async function fetchKhoaDay(apiKey, stationCode, dateStr) {
-    const params = new URLSearchParams({ key: apiKey, obsCode: stationCode, date: dateStr });
+async function fetchKhoaDay(apiKey, stationCode, dateStr, retry = 0) {
+    const params = new URLSearchParams({ key: apiKey, obsCode: khoaCodes[stationCode], date: dateStr });
     const data = await fetchLocalApi(`/api/khoa?${params}`);
-    if (data.OpenAPI_ServiceResponse) {
-        const header = data.OpenAPI_ServiceResponse.cmmMsgHeader;
-        throw new Error(`API 오류: ${header.returnAuthMsg || header.errMsg}`);
-    }
-    const header = data.response && data.response.header;
+    const root = data.response || data;  // 실제 응답은 response 감싸기 없이 header/body가 바로 옴
+    const header = root.header;
     if (header && header.resultCode === '03') {
         return []; // 데이터 없음
     }
     if (!header || header.resultCode !== '00') {
-        throw new Error(`API 오류: ${header ? header.resultMsg : JSON.stringify(data).slice(0, 200)}`);
+        const authHeader = data.OpenAPI_ServiceResponse && data.OpenAPI_ServiceResponse.cmmMsgHeader;
+        const message = authHeader ? (authHeader.returnAuthMsg || authHeader.errMsg)
+            : header ? header.resultMsg : JSON.stringify(data).slice(0, 200);
+        // 초당 요청 제한에 걸리면 잠시 쉬었다가 다시 요청 (최대 5번)
+        if (/초당|PER_SECOND/.test(message) && retry < 5) {
+            await new Promise(resolve => setTimeout(resolve, 1000 * (retry + 1)));
+            return fetchKhoaDay(apiKey, stationCode, dateStr, retry + 1);
+        }
+        throw new Error(`API 오류: ${message}`);
     }
-    let items = data.response.body.items ? data.response.body.items.item : [];
+    let items = root.body.items ? root.body.items.item : [];
     items = Array.isArray(items) ? items : (items ? [items] : []);
     return items.map(item => ({
         time: String(item.predcDt).match(/(\d{2}):(\d{2})/)[0],
@@ -303,8 +352,13 @@ function getLunarDate(date) {
     };
 }
 
-// 음력 일자로 서해 물때 계산 (바다타임 표기와 동일: 1물~13물, 조금, 무시)
-function getTideNameFromLunarDay(lunarDay) {
+// 음력 일자로 물때 계산 (바다타임 표기와 동일)
+// 서해: 1물~13물, 조금, 무시 / 남해·동해·제주: 1물~14물, 조금 (서해보다 하루 늦게 셈)
+function getTideNameFromLunarDay(lunarDay, isWestSea) {
+    if (!isWestSea) {
+        const n = (lunarDay + 7) % 15;
+        return n === 0 ? '조금' : `${n}물`;
+    }
     const n = (lunarDay + 6) % 15;
     if (n === 0) return '무시';
     if (n === 14) return '조금';

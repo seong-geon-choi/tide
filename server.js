@@ -42,7 +42,7 @@ http.createServer(async (req, res) => {
         }
         const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
         const file = path.join(ROOT, name);
-        const allowed = STATIC_FILES.includes(name) || /^data\/DT_\d{4}_\d{4}\.json$/.test(name);
+        const allowed = STATIC_FILES.includes(name) || /^data\/\d+_\d{4}\.json$/.test(name);
         if (!allowed || !fs.existsSync(file)) {
             res.writeHead(404);
             return res.end('Not found');
