@@ -29,6 +29,21 @@ document.getElementById('calendarBtn').addEventListener('click', async function(
 document.getElementById('calPrev').addEventListener('click', () => moveMonth(-1));
 document.getElementById('calNext').addEventListener('click', () => moveMonth(1));
 
+// 모바일: 달력을 좌우로 스와이프하면 월 이동 (버튼이 비활성화된 경우는 무시)
+let swipeStart = null;
+const calGridEl = document.getElementById('calGrid');
+calGridEl.addEventListener('touchstart', e => {
+    swipeStart = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+}, { passive: true });
+calGridEl.addEventListener('touchend', e => {
+    if (!swipeStart) return;
+    const dx = e.changedTouches[0].clientX - swipeStart.x;
+    const dy = e.changedTouches[0].clientY - swipeStart.y;
+    swipeStart = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    document.getElementById(dx < 0 ? 'calNext' : 'calPrev').click();
+});
+
 function moveMonth(delta) {
     const index = calendarState.year * 12 + (calendarState.month - 1) + delta;
     showMonth(Math.floor(index / 12), index % 12 + 1);
@@ -65,8 +80,29 @@ async function showMonth(year, month) {
     calendarState.year = year;
     calendarState.month = month;
     renderCalendar();
+    // 새로고침해도 보던 달력을 다시 열 수 있게 주소 #에 저장 (API 키는 저장하지 않음)
+    history.replaceState(null, '', `#${calendarState.method}/${calendarState.stationCode}/${year}-${String(month).padStart(2, '0')}`);
     return true;
 }
+
+// 주소 #바다타임방식/관측소/연-월 이 있으면 설정을 복원하고 그 달력을 다시 연다
+document.addEventListener('DOMContentLoaded', () => {
+    const match = location.hash.match(/^#(badatime|api)\/(DT_\d{4})\/(\d{4})-(\d{2})$/);
+    if (!match) return;
+    const [, method, stationCode, yearText, monthText] = match;
+    const year = Number(yearText), month = Number(monthText);
+    if (!stationNames[stationCode] || year < FIRST_YEAR || year > LAST_YEAR || month < 1 || month > 12) return;
+
+    document.getElementById('station').value = stationCode;
+    document.getElementById('year').value = year;
+    document.querySelector(`input[name="calculation_method"][value="${method}"]`).checked = true;
+    updateRadioSelection();
+
+    const apiKey = document.getElementById('apiKey').value.trim();
+    if (method === 'api' && !apiKey) return;  // API 키는 저장하지 않으므로 다시 입력해야 함
+    Object.assign(calendarState, { method, stationCode, apiKey, years: {} });
+    showMonth(year, month);
+});
 
 function updateNavButtons() {
     const { year, month } = calendarState;

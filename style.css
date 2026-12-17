@@ -50,7 +50,7 @@ code {
 }
 
 .topbar-inner {
-    max-width: 1240px;
+    max-width: 1920px;
     margin: 0 auto;
     padding: 14px 24px;
     display: flex;
@@ -88,11 +88,11 @@ code {
 
 /* 레이아웃 */
 .layout {
-    max-width: 1240px;
+    max-width: 1920px;
     margin: 0 auto;
     padding: 24px;
     display: grid;
-    grid-template-columns: 320px 1fr;
+    grid-template-columns: 300px 1fr;
     gap: 24px;
     align-items: start;
 }
@@ -427,6 +427,7 @@ input[type="text"]:focus {
 
 .cal-grid {
     display: grid;
+    touch-action: pan-y;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 1px;
     background: var(--border);
@@ -454,10 +455,10 @@ input[type="text"]:focus {
 
 .cal-day {
     position: relative;
-    min-height: 116px;
-    padding: 6px 7px;
+    min-height: clamp(150px, 8vw, 190px);
+    padding: 8px 10px;
     overflow: hidden;
-    font-size: 11px;
+    font-size: 12.5px;
     line-height: 1.4;
     background: var(--surface);
     font-variant-numeric: tabular-nums;
@@ -504,11 +505,11 @@ input[type="text"]:focus {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 22px;
-    height: 22px;
-    font-size: 13px;
+    min-width: 26px;
+    height: 26px;
+    font-size: 15px;
     font-weight: 600;
-    border-radius: 11px;
+    border-radius: 13px;
 }
 
 .cal-day.sun .cal-date {
@@ -525,7 +526,7 @@ input[type="text"]:focus {
 }
 
 .cal-tide {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--accent);
     padding: 0 6px;
