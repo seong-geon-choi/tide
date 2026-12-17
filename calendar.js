@@ -125,6 +125,7 @@ function renderCalendar() {
     document.getElementById('calTitle').textContent = `${stationNames[stationCode]} · ${year}년 ${month}월`;
     updateNavButtons();
 
+    hideDayPopover();
     const grid = document.getElementById('calGrid');
     grid.innerHTML = ['일', '월', '화', '수', '목', '금', '토']
         .map(w => `<div class="cal-weekday">${w}</div>`).join('');
@@ -140,7 +141,7 @@ function renderCalendar() {
         const weekday = (firstWeekday + d - 1) % 7;
         const classes = ['cal-day', weekday === 0 ? 'sun' : weekday === 6 ? 'sat' : '', dateStr === todayStr ? 'today' : ''];
         grid.insertAdjacentHTML('beforeend', `
-            <div class="${classes.join(' ').trim()}" title="${escapeHtml(dayTooltip(day))}">
+            <div class="${classes.join(' ').trim()}" title="${escapeHtml(dayTooltip(day))}"${day ? ` data-date="${dateStr}"` : ''}>
                 ${day ? waveSvg(dateStr, extremes, range) : ''}
                 <div class="cal-top"><span class="cal-date">${d}</span><span class="cal-tide">${day ? day.tide : ''}</span></div>
                 ${day ? `<div class="cal-flow" title="물흐름 ${day.flow}%"><span class="cal-flow-bar"><i style="width:${Math.min(100, Math.max(0, day.flow))}%"></i></span><span class="cal-flow-text">${day.flow}%</span></div>` : ''}
@@ -203,6 +204,47 @@ function sortedExtremes(day) {
 // 직전 만조·간조와의 고저차 (바다타임 값, 예: +373 / -400)
 function formatDiff(e) {
     return e.diff == null ? '' : `${e.diff > 0 ? '+' : ''}${e.diff}`;
+}
+
+// 휴대폰: 날짜 칸을 누르면 상세 팝업을 띄우고, 팝업 밖 아무 곳이나 누르면 닫는다
+const isMobile = window.matchMedia('(max-width: 600px)');
+document.addEventListener('click', e => {
+    if (e.target.closest('#dayPopover')) return;
+    const cell = isMobile.matches && e.target.closest('#calGrid .cal-day[data-date]');
+    if (cell && !cell.classList.contains('active')) showDayPopover(cell);
+    else hideDayPopover();
+});
+window.addEventListener('resize', () => hideDayPopover());
+
+function showDayPopover(cell) {
+    const dateStr = cell.dataset.date;
+    const day = calendarState.years[Number(dateStr.slice(0, 4))].days.find(d => d.date === dateStr);
+    const [, m, d] = dateStr.split('-').map(Number);
+    const weekday = '일월화수목금토'[new Date(dateStr + 'T00:00').getDay()];
+    const popover = document.getElementById('dayPopover');
+    popover.innerHTML = `
+        <div class="pop-head"><b>${m}월 ${d}일 (${weekday})</b><span class="cal-tide">${day.tide}</span></div>
+        <div class="pop-sub">음력 ${day.lunar}</div>
+        <div class="pop-flow"><span>물흐름</span><span class="cal-flow-bar"><i style="width:${Math.min(100, Math.max(0, day.flow))}%"></i></span><span>${day.flow}%</span></div>
+        ${sortedExtremes(day).map(e => `<div class="pop-ext ${e.isHigh ? 'high' : 'low'}">` +
+            `<span>${e.isHigh ? '▲ 만조' : '▼ 간조'}</span><span>${e.time}</span><b>${e.level}cm</b><span class="cal-diff">${formatDiff(e)}</span></div>`).join('')}`;
+    popover.classList.remove('hidden');
+    document.querySelectorAll('.cal-day.active').forEach(c => c.classList.remove('active'));
+    cell.classList.add('active');
+
+    // 칸 아래에 두되, 화면 아래가 모자라면 위로. 좌우는 화면 안에 들어오게
+    const rect = cell.getBoundingClientRect();
+    const width = popover.offsetWidth, height = popover.offsetHeight;
+    const left = Math.min(Math.max(8, rect.left + rect.width / 2 - width / 2), innerWidth - width - 8);
+    let top = rect.bottom + 6;
+    if (top + height > innerHeight - 8 && rect.top - height - 6 > 8) top = rect.top - height - 6;
+    popover.style.left = `${left + scrollX}px`;
+    popover.style.top = `${top + scrollY}px`;
+}
+
+function hideDayPopover() {
+    document.getElementById('dayPopover').classList.add('hidden');
+    document.querySelectorAll('.cal-day.active').forEach(c => c.classList.remove('active'));
 }
 
 function dayTooltip(day) {

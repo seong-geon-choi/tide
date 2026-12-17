@@ -804,6 +804,60 @@ input[type="text"]:focus {
     color: var(--low);
 }
 
+.day-popover {
+    position: absolute;
+    z-index: 30;
+    width: 230px;
+    padding: 12px 14px;
+    font-size: 13px;
+    line-height: 1.5;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 8px 24px rgba(16, 24, 40, 0.16);
+    font-variant-numeric: tabular-nums;
+}
+
+.pop-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+}
+
+.pop-sub {
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: var(--text-3);
+}
+
+.pop-flow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 12px;
+    color: var(--text-2);
+}
+
+.pop-ext {
+    display: grid;
+    grid-template-columns: 58px 44px 1fr auto;
+    align-items: baseline;
+}
+
+.pop-ext.high {
+    color: var(--high);
+}
+
+.pop-ext.low {
+    color: var(--low);
+}
+
+.cal-day.active {
+    box-shadow: inset 0 0 0 2px var(--accent);
+}
+
 .cal-note {
     display: flex;
     flex-wrap: wrap;
