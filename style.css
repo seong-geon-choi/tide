@@ -414,6 +414,75 @@ input[type="text"]:focus {
     margin-bottom: 2px;
 }
 
+/* 개발자 앱 소개 */
+.promo {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: 12.5px;
+}
+
+.promo-label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-3);
+}
+
+.promo-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    color: var(--text);
+    text-decoration: none;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.promo-card:hover {
+    border-color: var(--border-strong);
+    background: var(--bg);
+}
+
+.promo-card img {
+    flex: none;
+    border-radius: 10px;
+}
+
+.promo-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    line-height: 1.4;
+}
+
+.promo-text strong {
+    font-size: 14px;
+}
+
+.promo-text span {
+    color: var(--text-2);
+}
+
+.promo-links {
+    display: flex;
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.promo-links a {
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.promo-links a:hover {
+    text-decoration: underline;
+}
+
 /* 빈 상태 */
 .empty-state {
     height: 520px;
