@@ -1,27 +1,3 @@
-// 관측소 정보
-const stationNames = {
-    'DT_0001': '인천',
-    'DT_0004': '평택', 
-    'DT_0005': '대산',
-    'DT_0006': '안흥',
-    'DT_0007': '보령',
-    'DT_0008': '군산',
-    'DT_0014': '영광',
-    'DT_0016': '목포'
-};
-
-// 관측소 코드 → 바다타임 지역 코드
-const badatimeCodes = {
-    'DT_0001': 158, // 인천
-    'DT_0004': 149, // 평택
-    'DT_0005': 145, // 대산
-    'DT_0006': 132, // 안흥신진도
-    'DT_0007': 127, // 보령
-    'DT_0008': 120, // 군산외항
-    'DT_0014': 111, // 영광
-    'DT_0016': 105  // 목포
-};
-
 const FIRST_YEAR = 2026;
 const LAST_YEAR = 2035;
 
@@ -147,7 +123,7 @@ document.getElementById('tideForm').addEventListener('submit', async function(e)
 
         let csvData;
         if (method === 'badatime') {
-            csvData = await generateTideCalendarFromBadatime(year, stationCode, progressText);
+            csvData = await fetchPregeneratedCsv(year, stationCode, progressText);
             if (!csvData) {
                 loadingDiv.style.display = 'none';
                 alert(`${year}년 ${stationNames[stationCode]} 물때 데이터가 바다타임에 아직 준비되지 않았습니다.\n` +
@@ -182,44 +158,24 @@ document.getElementById('tideForm').addEventListener('submit', async function(e)
     }
 });
 
-// 바다타임 데이터로 물때 캘린더 생성 (해당 연도 12월 31일 데이터가 없으면 null)
-async function generateTideCalendarFromBadatime(year, stationCode, progressText) {
-    const stationName = stationNames[stationCode];
-    const code = badatimeCodes[stationCode];
-
-    progressText.textContent = `${year}년 12월 31일 데이터 확인 중...`;
-    const december = await fetchBadatimeMonth(code, `${year}-12`);
-    if (!december.some(day => day.date === `${year}-12-31`)) {
+// 미리 생성된 바다타임 CSV(csv/관측소코드_연도.csv) 가져오기. 파일이 없으면(12월 31일 데이터 미준비) null
+async function fetchPregeneratedCsv(year, stationCode, progressText) {
+    progressText.textContent = `${year}년 ${stationNames[stationCode]} 바다타임 CSV 확인 중...`;
+    const response = await fetch(`csv/${stationCode}_${year}.csv`, { cache: 'no-cache' });
+    if (response.status === 404) {
         return null;
     }
-
-    const days = [];
-    for (let month = 1; month <= 11; month++) {
-        progressText.textContent = `${stationName} 바다타임 ${month}월 데이터 조회 중...`;
-        days.push(...await fetchBadatimeMonth(code, `${year}-${String(month).padStart(2, '0')}`));
-        await sleep(300); // 바다타임 서버 부담을 줄이기 위한 간격
+    if (!response.ok) {
+        throw new Error(`CSV 파일을 가져오지 못했습니다 (HTTP ${response.status})`);
     }
-    days.push(...december);
-
-    const events = days.map(day => createDetailedTideEvent(stationName, {
-        date: day.date,
-        tide: day.tide,
-        lunar: day.lunar,
-        flow: `${day.flow}%`,
-        highs: day.highs,
-        lows: day.lows,
-        source: '바다타임 (국립해양조사원 제공)'
-    }));
-
-    progressText.textContent = 'CSV 파일 생성 중...';
-    return convertToGoogleCalendarCSV(events);
+    return response.blob(); // UTF-8 BOM 유지를 위해 text() 대신 blob()
 }
 
 // 로컬 중계 서버(server.js) 호출. 서버 없이 열린 페이지(예: GitHub Pages)면 안내 메시지로 실패
 async function fetchLocalApi(url) {
     const response = await fetch(url);
     if (!(response.headers.get('Content-Type') || '').includes('application/json')) {
-        throw new Error('바다타임·API 방식은 로컬 서버에서만 사용할 수 있습니다.\n' +
+        throw new Error('API 키 입력 방식은 로컬 서버에서만 사용할 수 있습니다.\n' +
                         '터미널에서 node server.js 실행 후 http://localhost:8080 으로 접속하세요.');
     }
     const data = await response.json();
@@ -227,11 +183,6 @@ async function fetchLocalApi(url) {
         throw new Error(data.error || `HTTP ${response.status}`);
     }
     return data;
-}
-
-async function fetchBadatimeMonth(code, month) {
-    const data = await fetchLocalApi(`/api/badatime?code=${code}&month=${month}`);
-    return data.days;
 }
 
 // 국립해양조사원 조석예보(고,저조) API로 물때 캘린더 생성
@@ -407,30 +358,6 @@ function createTideInfoEvent(date, stationName, tideInfo) {
     };
 }
 
-// 만조/간조 상세 물때 이벤트 생성
-// info: { date: 'YYYY-MM-DD', tide, lunar, flow, highs: [{time, level, diff}], lows: [...], source }
-function createDetailedTideEvent(stationName, info) {
-    const [y, m, d] = info.date.split('-').map(Number);
-    const eventDate = new Date(y, m - 1, d, 9, 0);
-    const endDate = new Date(y, m - 1, d, 23, 59);
-    const formatExtreme = e => `${e.time} (${e.level}cm${e.diff == null ? '' : `, ${e.diff > 0 ? '+' : ''}${e.diff}`})`;
-
-    return {
-        subject: `${stationName} ${info.tide}`,
-        startDate: formatDateForCSV(eventDate),
-        startTime: formatTimeForCSV(eventDate),
-        endDate: formatDateForCSV(endDate),
-        endTime: formatTimeForCSV(endDate),
-        description: `${stationName} 물때 정보\n` +
-                   `물때: ${info.tide} (음력 ${info.lunar})\n` +
-                   `물흐름: ${info.flow}\n` +
-                   `만조 ▲: ${info.highs.map(formatExtreme).join(' / ') || '없음'}\n` +
-                   `간조 ▼: ${info.lows.map(formatExtreme).join(' / ') || '없음'}\n` +
-                   `데이터 출처: ${info.source}`,
-        location: `${stationName}`
-    };
-}
-
 // 물때별 어업 정보
 function getFishingInfo(tideNumber) {
     const fishingGuide = {
@@ -462,21 +389,6 @@ function formatDateForAPI(date) {
     return `${year}${month}${day}`;
 }
 
-function formatDateForCSV(date) {
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    const year = date.getFullYear();
-    return `${month}/${day}/${year}`;
-}
-
-function formatTimeForCSV(date) {
-    const hours = date.getHours();
-    const minutes = String(date.getMinutes()).padStart(2, '0');
-    const ampm = hours >= 12 ? 'PM' : 'AM';
-    const hour12 = hours % 12 || 12;
-    return `${hour12}:${minutes} ${ampm}`;
-}
-
 function getDaysInYear(year) {
     const isLeapYear = (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
     return isLeapYear ? 366 : 365;
@@ -484,48 +396,4 @@ function getDaysInYear(year) {
 
 function sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-function escapeCSV(text) {
-    if (!text) return '';
-    return text.toString().replace(/"/g, '""');
-}
-
-// CSV 변환 함수
-function convertToGoogleCalendarCSV(events) {
-    const headers = [
-        'Subject',
-        'Start Date',
-        'Start Time', 
-        'End Date',
-        'End Time',
-        'Description',
-        'Location'
-    ];
-    
-    let csvContent = '\uFEFF'; // UTF-8 BOM
-    csvContent += headers.join(',') + '\n';
-    
-    // 날짜순 정렬
-    events.sort((a, b) => {
-        const dateA = new Date(a.startDate + ' ' + a.startTime);
-        const dateB = new Date(b.startDate + ' ' + b.startTime);
-        return dateA - dateB;
-    });
-    
-    // CSV 행 생성
-    events.forEach(event => {
-        const row = [
-            `"${escapeCSV(event.subject)}"`,
-            `"${event.startDate}"`,
-            `"${event.startTime}"`,
-            `"${event.endDate}"`,
-            `"${event.endTime}"`,
-            `"${escapeCSV(event.description)}"`,
-            `"${escapeCSV(event.location)}"`
-        ];
-        csvContent += row.join(',') + '\n';
-    });
-    
-    return csvContent;
 }
