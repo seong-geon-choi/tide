@@ -1,0 +1,2 @@
+# 구독용 캘린더는 iCalendar 규칙대로 CRLF 줄바꿈을 그대로 저장 (변환 금지)
+ics/*.ics -text
