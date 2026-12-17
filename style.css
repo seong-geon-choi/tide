@@ -542,7 +542,7 @@ input[type="text"]:focus {
 .cal-day {
     position: relative;
     min-height: clamp(150px, 8vw, 190px);
-    padding: 8px 10px;
+    padding: 8px 10px 20px;
     overflow: hidden;
     font-size: 12.5px;
     line-height: 1.4;
@@ -625,11 +625,15 @@ input[type="text"]:focus {
     display: none;
 }
 
-.cal-flow {
+.cal-day > .cal-flow {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 6px;
     display: flex;
     align-items: center;
     gap: 6px;
-    margin-bottom: 3px;
+    font-size: 11px;
     color: var(--text-3);
 }
 
@@ -637,14 +641,14 @@ input[type="text"]:focus {
     flex: 1;
     height: 4px;
     overflow: hidden;
-    background: var(--border);
+    background: rgba(16, 24, 40, 0.06);
     border-radius: 2px;
 }
 
 .cal-flow-bar i {
     display: block;
     height: 100%;
-    background: var(--accent);
+    background: rgba(11, 92, 173, 0.35);
     border-radius: 2px;
 }
 
@@ -714,7 +718,13 @@ input[type="text"]:focus {
 
     .cal-day {
         min-height: 64px;
-        padding: 4px;
+        padding: 4px 4px 10px;
+    }
+
+    .cal-day > .cal-flow {
+        left: 4px;
+        right: 4px;
+        bottom: 4px;
     }
 
     .cal-top {
