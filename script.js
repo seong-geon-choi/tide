@@ -117,6 +117,7 @@ function setupStationPicker() {
         }
         selectStation(option.dataset.code);
         setOpen(false);
+        document.getElementById('station').dispatchEvent(new Event('change'));  // 달력 다시 그리기
     });
     document.addEventListener('click', e => {
         if (!e.target.closest('#stationPicker')) setOpen(false);

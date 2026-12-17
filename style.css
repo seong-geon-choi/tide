@@ -337,16 +337,6 @@ input[type="text"]:focus {
     background: var(--accent-hover);
 }
 
-.btn-secondary {
-    color: var(--text);
-    background: var(--surface);
-    border-color: var(--border-strong);
-}
-
-.btn-secondary:hover {
-    background: #f9fafb;
-}
-
 .btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;

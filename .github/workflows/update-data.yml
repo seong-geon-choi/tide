@@ -1,0 +1,45 @@
+name: update-data
+
+# 매월 바다타임에 새 연도 물때 데이터가 올라왔는지 확인하고, 있으면 data/에 저장해 커밋한다.
+# 이미 받은 연도는 건너뛰므로 평소에는 관측소별 12월 확인 요청만 하고 끝난다.
+on:
+  schedule:
+    - cron: "17 3 1 * *"   # 매월 1일 한국 시간 12:17 (정시는 붐벼서 17분)
+  workflow_dispatch: {}      # Actions 탭의 수동 실행 버튼
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Fetch new tide data from badatime
+        run: node generate-data.js
+
+      - name: Commit and redeploy Pages if changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name  "tide-bot"
+          git config user.email "tide-bot@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "새 데이터 없음"
+          else
+            git commit -m "물때 데이터 자동 추가 $(date -u +%F)"
+            git push
+            # Actions가 올린 커밋으로 Pages가 다시 배포되지 않는 경우를 대비해 직접 요청
+            gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
+          fi

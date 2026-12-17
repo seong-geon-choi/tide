@@ -2,28 +2,33 @@
 // 만조/간조 사이는 코사인 보간: h(t) = h1 + (h2 - h1) * (1 - cos(π·(t - t1)/(t2 - t1))) / 2
 
 const calendarState = {
-    method: null, stationCode: null,
+    stationCode: null,
     year: null, month: null,  // month: 1~12
     years: {}                 // 연도 → loadYearData 결과
 };
 
-document.getElementById('calendarBtn').addEventListener('click', async function() {
-    try {
-        const { year, stationCode, method } = readFormSelection();
-        if (method === 'manual') {
-            alert('달력 보기는 만조/간조 높이 정보가 있는 바다타임 방식에서만 볼 수 있습니다.');
-            return;
-        }
-        Object.assign(calendarState, { method, stationCode, years: {} });
-        const today = new Date();
-        const month = today.getFullYear() === year ? today.getMonth() + 1 : 1;
-        if (await showMonth(year, month)) {
-            document.getElementById('calendar').scrollIntoView({ behavior: 'smooth' });
-        }
-    } catch (error) {
-        console.error('Error:', error);
-        alert('오류가 발생했습니다: ' + error.message);
+// 달력은 항상 바다타임 데이터로 그린다. 관측소·연도를 바꾸면 바로 다시 그림
+function openCalendar(stationCode, year, month) {
+    if (stationCode !== calendarState.stationCode) {
+        Object.assign(calendarState, { stationCode, years: {} });
     }
+    return showMonth(year, month);
+}
+
+// 연도의 첫 화면: 올해면 이번 달, 아니면 1월
+function startMonth(year) {
+    const today = new Date();
+    return today.getFullYear() === year ? today.getMonth() + 1 : 1;
+}
+
+// 관측소를 바꾸면 보던 달 그대로, 연도를 바꾸면 그 연도의 첫 화면
+document.getElementById('station').addEventListener('change', e => {
+    const year = calendarState.year || Number(document.getElementById('year').value);
+    openCalendar(e.target.value, year, calendarState.month || startMonth(year));
+});
+document.getElementById('year').addEventListener('change', e => {
+    const year = Number(e.target.value);
+    if (year) openCalendar(document.getElementById('station').value, year, startMonth(year));
 });
 
 document.getElementById('calPrev').addEventListener('click', () => moveMonth(-1));
@@ -55,7 +60,7 @@ async function showMonth(year, month) {
 
     if (!calendarState.years[year]) {
         const loadingDiv = document.getElementById('loading');
-        const buttons = [document.getElementById('calendarBtn'), document.getElementById('calPrev'), document.getElementById('calNext')];
+        const buttons = [document.getElementById('calPrev'), document.getElementById('calNext')];
         loadingDiv.style.display = 'block';
         buttons.forEach(b => { b.disabled = true; });
         try {
@@ -81,25 +86,25 @@ async function showMonth(year, month) {
     calendarState.month = month;
     renderCalendar();
     // 새로고침해도 보던 달력을 다시 열 수 있게 주소 #에 저장
-    history.replaceState(null, '', `#${calendarState.method}/${calendarState.stationCode}/${year}-${String(month).padStart(2, '0')}`);
+    history.replaceState(null, '', `#badatime/${calendarState.stationCode}/${year}-${String(month).padStart(2, '0')}`);
     return true;
 }
 
-// 주소 #바다타임방식/관측소/연-월 이 있으면 설정을 복원하고 그 달력을 다시 연다
+// 처음 열 때 달력 표시. 주소에 #badatime/관측소/연-월 이 있으면 그 달력을 다시 연다
 document.addEventListener('DOMContentLoaded', () => {
-    const match = location.hash.match(/^#(badatime)\/(\d+)\/(\d{4})-(\d{2})$/);
-    if (!match) return;
-    const [, method, stationCode, yearText, monthText] = match;
-    const year = Number(yearText), month = Number(monthText);
-    if (!stationNames[stationCode] || year < FIRST_YEAR || year > LAST_YEAR || month < 1 || month > 12) return;
-
-    selectStation(stationCode);
-    document.getElementById('year').value = year;
-    document.querySelector(`input[name="calculation_method"][value="${method}"]`).checked = true;
-    updateRadioSelection();
-
-    Object.assign(calendarState, { method, stationCode, years: {} });
-    showMonth(year, month);
+    const match = location.hash.match(/^#badatime\/(\d+)\/(\d{4})-(\d{2})$/);
+    if (match) {
+        const [, stationCode, yearText, monthText] = match;
+        const year = Number(yearText), month = Number(monthText);
+        if (stationNames[stationCode] && year >= FIRST_YEAR && year <= LAST_YEAR && month >= 1 && month <= 12) {
+            selectStation(stationCode);
+            document.getElementById('year').value = year;
+            openCalendar(stationCode, year, month);
+            return;
+        }
+    }
+    const year = Number(document.getElementById('year').value);
+    if (year) openCalendar(document.getElementById('station').value, year, startMonth(year));
 });
 
 function updateNavButtons() {
