@@ -266,11 +266,43 @@ input[type="text"]:focus {
     width: 240px;
     max-height: 360px;
     overflow-y: auto;
-    padding: 4px 0;
+    padding: 0 0 4px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 8px;
     box-shadow: 0 8px 24px rgba(16, 24, 40, 0.12);
+}
+
+.station-filter {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 8px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+.station-filter input {
+    width: 100%;
+    height: 32px;
+    padding: 0 10px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.station-filter input:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.station-empty {
+    padding: 14px 12px;
+    font-size: 13px;
+    color: var(--text-3);
 }
 
 .station-group {
@@ -296,6 +328,30 @@ input[type="text"]:focus {
     color: var(--accent);
     font-weight: 600;
     background: var(--accent-soft);
+}
+
+.station-option > span:not(.drag-handle) {
+    flex: 1;
+}
+
+.drag-handle {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    cursor: grab;
+    touch-action: none;
+    opacity: 0.45;
+    background: radial-gradient(circle, var(--text-2) 1.2px, transparent 1.6px) 0 0 / 7px 4.67px;
+}
+
+.drag-handle:hover {
+    opacity: 0.9;
+}
+
+.station-option.dragging {
+    background: var(--accent-soft);
+    box-shadow: 0 2px 8px rgba(16, 24, 40, 0.15);
+    cursor: grabbing;
 }
 
 .station-option input {
@@ -616,9 +672,9 @@ input[type="text"]:focus {
 .cal-wave {
     position: absolute;
     left: 0;
-    bottom: 0;
+    bottom: 26px;  /* 아래 물흐름 막대와 겹치지 않도록 */
     width: 100%;
-    height: 70%;
+    height: calc(70% - 26px);
     z-index: 0;
 }
 
@@ -800,6 +856,11 @@ input[type="text"]:focus {
         left: 4px;
         right: 4px;
         bottom: 4px;
+    }
+
+    .cal-wave {
+        bottom: 12px;
+        height: calc(70% - 12px);
     }
 
     .cal-top {

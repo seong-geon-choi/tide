@@ -71,20 +71,26 @@ function getFavorites() {
 }
 
 // 관측소 선택 목록: 각 관측소 앞 체크박스로 즐겨찾기를 켜고 끈다.
-// 즐겨찾기는 맨 위 '★ 즐겨찾기' 묶음에, 나머지는 지역별 묶음에 이름순으로 표시
+// 즐겨찾기는 맨 위 '★ 즐겨찾기' 묶음에 저장된 순서대로(손잡이를 끌어 순서 변경),
+// 나머지는 지역별 묶음에 이름순으로 표시
 function buildStationMenu() {
     const favorites = getFavorites();
     const selected = document.getElementById('station').value;
+    const query = document.getElementById('stationFilter').value.replace(/\s/g, '');
+    const matches = code => stationNames[code].includes(query);
     const byName = codes => codes.sort((a, b) => stationNames[a].localeCompare(stationNames[b], 'ko'));
-    const group = (label, codes) => codes.length === 0 ? '' :
+    // 검색 중에는 일부만 보이므로 순서 변경 손잡이를 숨긴다
+    const group = (label, codes, draggable) => (codes = codes.filter(matches)).length === 0 ? '' :
         `<div class="station-group">${label}</div>` + codes.map(code =>
-            `<div class="station-option${code === selected ? ' selected' : ''}" data-code="${code}">` +
+            `<div class="station-option${code === selected ? ' selected' : ''}${draggable ? ' favorite' : ''}" data-code="${code}">` +
             `<input type="checkbox" title="즐겨찾기"${favorites.includes(code) ? ' checked' : ''}>` +
-            `<span>${stationNames[code]}</span></div>`).join('');
+            `<span>${stationNames[code]}</span>` +
+            (draggable && !query ? '<span class="drag-handle" title="끌어서 순서 변경"></span>' : '') + `</div>`).join('');
 
-    document.getElementById('stationMenu').innerHTML = group('★ 즐겨찾기', byName([...favorites])) +
+    document.getElementById('stationList').innerHTML = (group('★ 즐겨찾기', favorites, true) +
         Object.entries(stationRegions).map(([region, stations]) =>
-            group(region, byName(Object.keys(stations).filter(code => !favorites.includes(code))))).join('');
+            group(region, byName(Object.keys(stations).filter(code => !favorites.includes(code))))).join('')) ||
+        '<div class="station-empty">일치하는 관측소가 없습니다</div>';
 }
 
 function selectStation(code) {
@@ -96,16 +102,40 @@ function selectStation(code) {
 function setupStationPicker() {
     const button = document.getElementById('stationButton');
     const menu = document.getElementById('stationMenu');
+    const filter = document.getElementById('stationFilter');
     const setOpen = open => {
         menu.classList.toggle('hidden', !open);
         button.setAttribute('aria-expanded', open);
-        if (open) menu.querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
+        if (open) {
+            filter.value = '';
+            buildStationMenu();
+            menu.querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
+            filter.focus();
+        }
+    };
+    const choose = code => {
+        selectStation(code);
+        setOpen(false);
+        document.getElementById('station').dispatchEvent(new Event('change'));  // 달력 다시 그리기
     };
 
+    // 입력한 글자가 이름에 들어간 관측소만 보여 주고, Enter는 첫 번째 결과 선택
+    filter.addEventListener('input', () => {
+        buildStationMenu();
+        menu.scrollTop = 0;
+    });
+    filter.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const first = menu.querySelector('.station-option');
+        if (first) choose(first.dataset.code);
+    });
+
     button.addEventListener('click', () => setOpen(menu.classList.contains('hidden')));
+    setupFavoriteDrag();
     menu.addEventListener('click', e => {
         const option = e.target.closest('.station-option');
-        if (!option) return;
+        if (!option || e.target.closest('.drag-handle')) return;
         if (e.target.matches('input[type="checkbox"]')) {
             // 체크하면 즐겨찾기에 추가(맨 위로), 해제하면 빼서 원래 지역 묶음으로
             const favorites = getFavorites().filter(code => code !== option.dataset.code);
@@ -115,9 +145,7 @@ function setupStationPicker() {
             buildStationMenu();
             return;
         }
-        selectStation(option.dataset.code);
-        setOpen(false);
-        document.getElementById('station').dispatchEvent(new Event('change'));  // 달력 다시 그리기
+        choose(option.dataset.code);
     });
     document.addEventListener('click', e => {
         if (!e.target.closest('#stationPicker')) setOpen(false);
@@ -125,6 +153,34 @@ function setupStationPicker() {
     document.addEventListener('keydown', e => {
         if (e.key === 'Escape') setOpen(false);
     });
+}
+
+// 즐겨찾기 손잡이를 끌어 순서를 바꾸고, 놓으면 그 순서를 저장 (마우스·터치 공통)
+function setupFavoriteDrag() {
+    const list = document.getElementById('stationList');
+    let dragging = null;
+    list.addEventListener('pointerdown', e => {
+        if (!e.target.closest('.drag-handle')) return;
+        e.preventDefault();
+        dragging = e.target.closest('.station-option');
+        dragging.classList.add('dragging');
+    });
+    document.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.station-option.favorite');
+        if (!over || over === dragging) return;
+        const rect = over.getBoundingClientRect();
+        list.insertBefore(dragging, e.clientY < rect.top + rect.height / 2 ? over : over.nextSibling);
+    });
+    const drop = () => {
+        if (!dragging) return;
+        dragging.classList.remove('dragging');
+        dragging = null;
+        const order = [...list.querySelectorAll('.station-option.favorite')].map(option => option.dataset.code);
+        localStorage.setItem(FAVORITES_KEY, JSON.stringify(order));
+    };
+    document.addEventListener('pointerup', drop);
+    document.addEventListener('pointercancel', drop);
 }
 
 // 라디오 버튼 및 UI 이벤트 설정
